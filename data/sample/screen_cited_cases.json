@@ -1,279 +1,55 @@
 {
-  "as_of": "2026-12-01",
+  "as_of": "2026-12-02",
   "cases": {
-    "TRGP": {
-      "in_favor": [
-        {
-          "text": "Momentum over the past 12-1 months is exceptional.",
-          "source": "p95"
-        },
-        {
-          "text": "Analyst dispersion is exceptional.",
-          "source": "p90"
-        },
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p93"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "The value factor (1/PE) is flat.",
-          "source": "p48"
-        },
-        {
-          "text": "Low volatility is weak.",
-          "source": "p36"
-        }
-      ],
-      "data_gap": false
-    },
     "SPG": {
-      "in_favor": [
-        {
-          "text": "Analyst dispersion shows a strong reading.",
-          "source": "p86"
-        },
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p95"
-        },
-        {
-          "text": "The value factor (1/PE) is strong.",
-          "source": "p81"
-        },
-        {
-          "text": "Low volatility is strong.",
-          "source": "p85"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Momentum over the past 12-1 months is flat.",
-          "source": "p54"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
+    },
+    "TRGP": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "EOG": {
-      "in_favor": [
-        {
-          "text": "Momentum over the past 12-1 months is exceptional.",
-          "source": "p91"
-        },
-        {
-          "text": "Analyst dispersion shows a strong reading.",
-          "source": "p86"
-        },
-        {
-          "text": "The value factor (1/PE) is exceptional.",
-          "source": "p95"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Quality, as measured by ROE/margin, is flat.",
-          "source": "p67"
-        },
-        {
-          "text": "Low volatility is flat.",
-          "source": "p49"
-        }
-      ],
-      "data_gap": false
-    },
-    "HAS": {
-      "in_favor": [
-        {
-          "text": "Momentum over the past 12-1 months is strong.",
-          "source": "p89"
-        },
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p95"
-        },
-        {
-          "text": "The value factor (1/PE) is strong.",
-          "source": "p80"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Analyst dispersion is flat.",
-          "source": "p74"
-        },
-        {
-          "text": "Low volatility is weak.",
-          "source": "p33"
-        }
-      ],
-      "data_gap": false
-    },
-    "AMP": {
-      "in_favor": [
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p92"
-        },
-        {
-          "text": "The value factor (1/PE) is exceptional.",
-          "source": "p94"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Momentum over the past 12-1 months is weak.",
-          "source": "p37"
-        },
-        {
-          "text": "Analyst dispersion is flat.",
-          "source": "p57"
-        },
-        {
-          "text": "Low volatility is flat.",
-          "source": "p60"
-        }
-      ],
-      "data_gap": false
-    },
-    "ITW": {
-      "in_favor": [
-        {
-          "text": "Analyst dispersion shows a strong reading.",
-          "source": "p78"
-        },
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p95"
-        },
-        {
-          "text": "Low volatility is strong.",
-          "source": "p90"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Momentum over the past 12-1 months is flat.",
-          "source": "p44"
-        },
-        {
-          "text": "The value factor (1/PE) is flat.",
-          "source": "p49"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "MSI": {
-      "in_favor": [
-        {
-          "text": "Momentum over the past 12-1 months is strong.",
-          "source": "p79"
-        },
-        {
-          "text": "Analyst dispersion shows a strong reading.",
-          "source": "p83"
-        },
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p94"
-        },
-        {
-          "text": "Low volatility is strong.",
-          "source": "p80"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "The value factor (1/PE) is weak.",
-          "source": "p19"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
-    "NTAP": {
-      "in_favor": [
-        {
-          "text": "Momentum over the past 12-1 months is exceptional.",
-          "source": "p95"
-        },
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p95"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Analyst dispersion is flat.",
-          "source": "p55"
-        },
-        {
-          "text": "The value factor (1/PE) is flat.",
-          "source": "p52"
-        },
-        {
-          "text": "Low volatility is weak.",
-          "source": "p13"
-        }
-      ],
-      "data_gap": false
+    "HAS": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
-    "XOM": {
-      "in_favor": [
-        {
-          "text": "Momentum over the past 12-1 months is exceptional.",
-          "source": "p92"
-        },
-        {
-          "text": "Analyst dispersion shows a strong reading.",
-          "source": "p88"
-        },
-        {
-          "text": "The value factor (1/PE) is strong.",
-          "source": "p82"
-        },
-        {
-          "text": "Recent market sentiment exhibits a mildly positive tone (0.18) with 152 mentions over the last 30 days.",
-          "source": "Market sentiment data"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Quality, as measured by ROE/margin, is flat.",
-          "source": "p45"
-        },
-        {
-          "text": "Low volatility is flat.",
-          "source": "p73"
-        }
-      ],
-      "data_gap": false
+    "AMP": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
+    },
+    "ITW": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "CL": {
-      "in_favor": [
-        {
-          "text": "Analyst dispersion shows a strong reading.",
-          "source": "p80"
-        },
-        {
-          "text": "Quality, as measured by ROE/margin, is exceptional.",
-          "source": "p95"
-        },
-        {
-          "text": "Low volatility is strong.",
-          "source": "p89"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Momentum over the past 12-1 months is flat.",
-          "source": "p58"
-        },
-        {
-          "text": "The value factor (1/PE) is weak.",
-          "source": "p22"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
+    },
+    "CINF": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
+    },
+    "NTAP": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     }
   }
 }
