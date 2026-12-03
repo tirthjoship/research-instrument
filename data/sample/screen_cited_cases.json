@@ -1,55 +1,275 @@
 {
-  "as_of": "2026-12-02",
+  "as_of": "2026-12-03",
   "cases": {
     "SPG": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Strong (p81).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Strong (p84).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is Strong (p81).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is Flat (p66).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "TRGP": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is Exceptional (p92).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is Exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p93).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Value (1/PE) is Flat (p45).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Weak (p36).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "EOG": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is Strong (p88).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is Strong (p86).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Exceptional (p95).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Quality (ROE/margin) is Flat (p68).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Flat (p50).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "MSI": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is Strong (p87).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is Strong (p83).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p94).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Strong (p79).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Value (1/PE) is Weak (p18).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "HAS": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is Strong (p81).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Strong (p81).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is Flat (p60).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Weak (p33).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "AMP": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Exceptional (p94).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is Weak (p19).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is Flat (p58).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Flat (p60).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "ITW": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Analyst dispersion is Strong (p81).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Strong (p90).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is Flat (p46).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Flat (p49).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "CL": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Analyst dispersion is Strong (p80).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Strong (p89).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is Flat (p64).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Weak (p23).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "CINF": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Analyst dispersion is Exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Strong (p87).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is Flat (p47).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is Flat (p49).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "NTAP": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is Exceptional (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is Exceptional (p95).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is Flat (p61).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is Flat (p59).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is Weak (p13).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     }
   }
 }
