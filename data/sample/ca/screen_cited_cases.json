@@ -1,186 +1,55 @@
 {
-  "as_of": "2026-12-03",
+  "as_of": "2026-12-04",
   "cases": {
     "CNQ.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) at percentile 92.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional quality regarding ROE and margin at percentile 92.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional value measured by 1/PE at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak low volatility metric at percentile 23.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "CVE.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional analyst dispersion at percentile 92.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong quality regarding ROE and margin at percentile 90.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional value measured by 1/PE at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak low volatility metric at percentile 10.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "SU.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong quality regarding ROE and margin at percentile 77.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional value measured by 1/PE at percentile 92.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak low volatility metric at percentile 36.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "QSR.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional analyst dispersion at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional quality regarding ROE and margin at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
+      "in_favor": [],
       "to_watch": [],
-      "data_gap": false
+      "data_gap": true
     },
     "IMO.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong quality regarding ROE and margin at percentile 85.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong value measured by 1/PE at percentile 90.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak analyst dispersion at percentile 36.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak low volatility metric at percentile 31.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "CNR.TO": {
-      "in_favor": [
-        {
-          "text": "Strong momentum (12-1) at percentile 87.",
-          "source": "FACTS"
-        }
-      ],
+      "in_favor": [],
       "to_watch": [],
-      "data_gap": false
+      "data_gap": true
     },
-    "BAM.TO": {
-      "in_favor": [
-        {
-          "text": "Strong analyst dispersion at percentile 82.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional quality regarding ROE and margin at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak low volatility metric at percentile 18.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "RY.TO": {
-      "in_favor": [
-        {
-          "text": "Strong value measured by 1/PE at percentile 79.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional low volatility metric at percentile 92.",
-          "source": "FACTS"
-        }
-      ],
+    "CM.TO": {
+      "in_favor": [],
       "to_watch": [],
-      "data_gap": false
+      "data_gap": true
     },
     "TD.TO": {
-      "in_favor": [
-        {
-          "text": "Strong momentum (12-1) at percentile 79.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong low volatility metric at percentile 87.",
-          "source": "FACTS"
-        }
-      ],
+      "in_favor": [],
       "to_watch": [],
-      "data_gap": false
+      "data_gap": true
     },
-    "ATD.TO": {
-      "in_favor": [
-        {
-          "text": "Strong analyst dispersion at percentile 85.",
-          "source": "FACTS"
-        }
-      ],
+    "BAM.TO": {
+      "in_favor": [],
       "to_watch": [],
-      "data_gap": false
+      "data_gap": true
+    },
+    "BNS.TO": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     }
   }
 }
