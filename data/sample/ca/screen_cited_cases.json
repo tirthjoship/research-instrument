@@ -1,55 +1,275 @@
 {
-  "as_of": "2026-12-04",
+  "as_of": "2026-12-05",
   "cases": {
     "CNQ.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Exceptional momentum (12-1) at the 95th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional quality regarding ROE and margin at the 92nd percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional value based on 1/PE at the 95th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat analyst dispersion at the 50th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak low volatility metric at the 24th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "CVE.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Exceptional momentum (12-1) at the 95th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional analyst dispersion at the 94th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong quality regarding ROE and margin at the 89th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional value based on 1/PE at the 95th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Weak low volatility metric at the 11th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "SU.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Exceptional momentum (12-1) at the 95th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong quality regarding ROE and margin at the 81st percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional value based on 1/PE at the 92nd percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat analyst dispersion at the 53rd percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak low volatility metric at the 32nd percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "QSR.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
-    },
-    "IMO.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Exceptional analyst dispersion at the 94th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional quality regarding ROE and margin at the 95th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat momentum (12-1) at the 62nd percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat value based on 1/PE at the 62nd percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat low volatility metric at the 49th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "CNR.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Strong momentum (12-1) at the 89th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat analyst dispersion at the 61st percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat quality regarding ROE and margin at the 73rd percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat value based on 1/PE at the 51st percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat low volatility metric at the 65th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "CM.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Strong analyst dispersion at the 75th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong value based on 1/PE at the 84th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong low volatility metric at the 78th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat momentum (12-1) at the 70th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat quality regarding ROE and margin at the 51st percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "TD.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Strong momentum (12-1) at the 81st percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong value based on 1/PE at the 78th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong low volatility metric at the 89th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat analyst dispersion at the 44th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat quality regarding ROE and margin at the 41st percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "BAM.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Strong analyst dispersion at the 81st percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional quality regarding ROE and margin at the 95th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat momentum (12-1) at the 46th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat value based on 1/PE at the 59th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak low volatility metric at the 19th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "RY.TO": {
+      "in_favor": [
+        {
+          "text": "Strong value based on 1/PE at the 76th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Exceptional low volatility metric at the 92nd percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat momentum (12-1) at the 59th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat analyst dispersion at the 69th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat quality regarding ROE and margin at the 59th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     },
     "BNS.TO": {
-      "in_favor": [],
-      "to_watch": [],
-      "data_gap": true
+      "in_favor": [
+        {
+          "text": "Strong value based on 1/PE at the 86th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong low volatility metric at the 86th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Flat momentum (12-1) at the 68th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat analyst dispersion at the 42nd percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak quality regarding ROE and margin at the 30th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
     }
   }
 }
