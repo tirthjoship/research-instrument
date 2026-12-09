@@ -1,28 +1,28 @@
 {
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-09",
   "cases": {
     "CNQ.TO": {
       "in_favor": [
         {
-          "text": "Exceptional momentum (12-1) at the 94th percentile.",
+          "text": "Exceptional momentum (12-1) ranking at percentile 92.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional quality regarding ROE and margin at the 91st percentile.",
+          "text": "Exceptional quality based on ROE/margin ranking at percentile 92.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional value based on 1/PE at the 94th percentile.",
+          "text": "Exceptional value measured by 1/PE ranking at percentile 95.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Analyst dispersion is flat at the 49th percentile.",
+          "text": "Flat analyst dispersion ranking at percentile 49.",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is weak at the 23rd percentile.",
+          "text": "Weak lowvol ranking at percentile 22.",
           "source": "FACTS"
         }
       ],
@@ -31,25 +31,25 @@
     "CVE.TO": {
       "in_favor": [
         {
-          "text": "Exceptional momentum (12-1) at the 94th percentile.",
+          "text": "Exceptional momentum (12-1) ranking at percentile 95.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional analyst dispersion at the 91st percentile.",
+          "text": "Exceptional analyst dispersion ranking at percentile 92.",
           "source": "FACTS"
         },
         {
-          "text": "Strong quality regarding ROE and margin at the 89th percentile.",
+          "text": "Strong quality based on ROE/margin ranking at percentile 89.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional value based on 1/PE at the 94th percentile.",
+          "text": "Exceptional value measured by 1/PE ranking at percentile 95.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Lowvol is weak at the 9th percentile.",
+          "text": "Weak lowvol ranking at percentile 8.",
           "source": "FACTS"
         }
       ],
@@ -58,25 +58,25 @@
     "SU.TO": {
       "in_favor": [
         {
-          "text": "Exceptional momentum (12-1) at the 94th percentile.",
+          "text": "Exceptional momentum (12-1) ranking at percentile 95.",
           "source": "FACTS"
         },
         {
-          "text": "Strong quality regarding ROE and margin at the 80th percentile.",
+          "text": "Strong quality based on ROE/margin ranking at percentile 78.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional value based on 1/PE at the 91st percentile.",
+          "text": "Exceptional value measured by 1/PE ranking at percentile 92.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Analyst dispersion is flat at the 51st percentile.",
+          "text": "Flat analyst dispersion ranking at percentile 51.",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is weak at the 31st percentile.",
+          "text": "Weak lowvol ranking at percentile 32.",
           "source": "FACTS"
         }
       ],
@@ -85,25 +85,52 @@
     "QSR.TO": {
       "in_favor": [
         {
-          "text": "Exceptional analyst dispersion at the 94th percentile.",
+          "text": "Exceptional analyst dispersion ranking at percentile 95.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional quality regarding ROE and margin at the 94th percentile.",
+          "text": "Exceptional quality based on ROE/margin ranking at percentile 95.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat at the 60th percentile.",
+          "text": "Flat momentum (12-1) ranking at percentile 59.",
           "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat at the 66th percentile.",
+          "text": "Flat value measured by 1/PE ranking at percentile 62.",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is flat at the 49th percentile.",
+          "text": "Flat lowvol ranking at percentile 49.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "IMO.TO": {
+      "in_favor": [
+        {
+          "text": "Exceptional momentum (12-1) ranking at percentile 95.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong quality based on ROE/margin ranking at percentile 86.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong value measured by 1/PE ranking at percentile 89.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Weak analyst dispersion ranking at percentile 35.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak lowvol ranking at percentile 30.",
           "source": "FACTS"
         }
       ],
@@ -112,25 +139,25 @@
     "CNR.TO": {
       "in_favor": [
         {
-          "text": "Strong momentum (12-1) at the 89th percentile.",
+          "text": "Strong momentum (12-1) ranking at percentile 86.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Analyst dispersion is flat at the 63rd percentile.",
+          "text": "Flat analyst dispersion ranking at percentile 62.",
           "source": "FACTS"
         },
         {
-          "text": "Quality regarding ROE and margin is flat at the 74th percentile.",
+          "text": "Flat quality based on ROE/margin ranking at percentile 73.",
           "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat at the 54th percentile.",
+          "text": "Flat value measured by 1/PE ranking at percentile 51.",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is flat at the 66th percentile.",
+          "text": "Flat lowvol ranking at percentile 65.",
           "source": "FACTS"
         }
       ],
@@ -139,25 +166,25 @@
     "CM.TO": {
       "in_favor": [
         {
-          "text": "Strong value based on 1/PE at the 83rd percentile.",
+          "text": "Strong value measured by 1/PE ranking at percentile 81.",
           "source": "FACTS"
         },
         {
-          "text": "Strong lowvol characteristics at the 77th percentile.",
+          "text": "Strong lowvol ranking at percentile 76.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat at the 71st percentile.",
+          "text": "Flat momentum (12-1) ranking at percentile 70.",
           "source": "FACTS"
         },
         {
-          "text": "Analyst dispersion is flat at the 69th percentile.",
+          "text": "Flat analyst dispersion ranking at percentile 70.",
           "source": "FACTS"
         },
         {
-          "text": "Quality regarding ROE and margin is flat at the 54th percentile.",
+          "text": "Flat quality based on ROE/margin ranking at percentile 51.",
           "source": "FACTS"
         }
       ],
@@ -166,25 +193,25 @@
     "TD.TO": {
       "in_favor": [
         {
-          "text": "Strong momentum (12-1) at the 80th percentile.",
+          "text": "Strong momentum (12-1) ranking at percentile 78.",
           "source": "FACTS"
         },
         {
-          "text": "Strong value based on 1/PE at the 80th percentile.",
+          "text": "Strong value measured by 1/PE ranking at percentile 78.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional lowvol characteristics at the 91st percentile.",
+          "text": "Strong lowvol ranking at percentile 89.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Analyst dispersion is flat at the 43rd percentile.",
+          "text": "Flat analyst dispersion ranking at percentile 43.",
           "source": "FACTS"
         },
         {
-          "text": "Quality regarding ROE and margin is flat at the 40th percentile.",
+          "text": "Weak quality based on ROE/margin ranking at percentile 38.",
           "source": "FACTS"
         }
       ],
@@ -193,79 +220,52 @@
     "BAM.TO": {
       "in_favor": [
         {
-          "text": "Strong analyst dispersion at the 77th percentile.",
+          "text": "Strong analyst dispersion ranking at percentile 78.",
           "source": "FACTS"
         },
         {
-          "text": "Exceptional quality regarding ROE and margin at the 94th percentile.",
+          "text": "Exceptional quality based on ROE/margin ranking at percentile 95.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat at the 46th percentile.",
+          "text": "Flat momentum (12-1) ranking at percentile 43.",
           "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat at the 63rd percentile.",
+          "text": "Flat value measured by 1/PE ranking at percentile 59.",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is weak at the 17th percentile.",
+          "text": "Weak lowvol ranking at percentile 16.",
           "source": "FACTS"
         }
       ],
       "data_gap": false
     },
-    "BNS.TO": {
+    "RY.TO": {
       "in_favor": [
         {
-          "text": "Strong value based on 1/PE at the 86th percentile.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong lowvol characteristics at the 89th percentile.",
+          "text": "Exceptional lowvol ranking at percentile 92.",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat at the 69th percentile.",
+          "text": "Flat momentum (12-1) ranking at percentile 57.",
           "source": "FACTS"
         },
         {
-          "text": "Analyst dispersion is flat at the 40th percentile.",
+          "text": "Flat analyst dispersion ranking at percentile 68.",
           "source": "FACTS"
         },
         {
-          "text": "Quality regarding ROE and margin is weak at the 29th percentile.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "ATD.TO": {
-      "in_favor": [
-        {
-          "text": "Strong analyst dispersion at the 83rd percentile.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Momentum (12-1) is flat at the 51st percentile.",
+          "text": "Flat quality based on ROE/margin ranking at percentile 59.",
           "source": "FACTS"
         },
         {
-          "text": "Quality regarding ROE and margin is flat at the 69th percentile.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Value (1/PE) is flat at the 69th percentile.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Lowvol is flat at the 46th percentile.",
+          "text": "Flat value measured by 1/PE ranking at percentile 73.",
           "source": "FACTS"
         }
       ],
