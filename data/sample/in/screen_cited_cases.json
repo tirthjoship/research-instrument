@@ -1,29 +1,56 @@
 {
-  "as_of": "2026-12-09",
+  "as_of": "2026-12-10",
   "cases": {
-    "JSWSTEEL.NS": {
+    "ICICIBANK.NS": {
       "in_favor": [
         {
-          "text": "Exceptional quality regarding ROE and margin (p92).",
-          "source": "FACTS"
+          "text": "Momentum (12-1) is exceptional at the 91st percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Exceptional value measured by 1/PE (p92).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is exceptional at the 94th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Lowvol is exceptional at the 94th percentile.",
+          "source": "(none)"
         }
       ],
       "to_watch": [
         {
-          "text": "Flat momentum across the 12-1 period (p68).",
-          "source": "FACTS"
+          "text": "Quality (ROE/margin) is flat at the 52nd percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Flat analyst dispersion (p52).",
-          "source": "FACTS"
+          "text": "Value (1/PE) is flat at the 73rd percentile.",
+          "source": "(none)"
+        }
+      ],
+      "data_gap": false
+    },
+    "JSWSTEEL.NS": {
+      "in_favor": [
+        {
+          "text": "Quality (ROE/margin) is exceptional at the 94th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Weak lowvol characteristics (p36).",
-          "source": "FACTS"
+          "text": "Value (1/PE) is exceptional at the 94th percentile.",
+          "source": "(none)"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat at the 70th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Analyst dispersion is flat at the 55th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Lowvol is weak at the 39th percentile.",
+          "source": "(none)"
         }
       ],
       "data_gap": false
@@ -31,26 +58,26 @@
     "SBIN.NS": {
       "in_favor": [
         {
-          "text": "Strong momentum over the 12-1 period (p84).",
-          "source": "FACTS"
+          "text": "Momentum (12-1) is strong at the 85th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Exceptional value measured by 1/PE (p92).",
-          "source": "FACTS"
+          "text": "Value (1/PE) is exceptional at the 94th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Lowvol is strong at the 76th percentile.",
+          "source": "(none)"
         }
       ],
       "to_watch": [
         {
-          "text": "Flat analyst dispersion (p68).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is flat at the 73rd percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Flat quality regarding ROE and margin (p44).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat lowvol characteristics (p72).",
-          "source": "FACTS"
+          "text": "Quality (ROE/margin) is flat at the 42nd percentile.",
+          "source": "(none)"
         }
       ],
       "data_gap": false
@@ -58,26 +85,26 @@
     "AXISBANK.NS": {
       "in_favor": [
         {
-          "text": "Exceptional analyst dispersion (p92).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is exceptional at the 91st percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Exceptional value measured by 1/PE (p92).",
-          "source": "FACTS"
+          "text": "Value (1/PE) is exceptional at the 94th percentile.",
+          "source": "(none)"
         }
       ],
       "to_watch": [
         {
-          "text": "Flat momentum across the 12-1 period (p64).",
-          "source": "FACTS"
+          "text": "Momentum (12-1) is flat at the 58th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Flat quality regarding ROE and margin (p40).",
-          "source": "FACTS"
+          "text": "Quality (ROE/margin) is weak at the 39th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Flat lowvol characteristics (p44).",
-          "source": "FACTS"
+          "text": "Lowvol is flat at the 45th percentile.",
+          "source": "(none)"
         }
       ],
       "data_gap": false
@@ -85,26 +112,26 @@
     "TITAN.NS": {
       "in_favor": [
         {
-          "text": "Strong momentum over the 12-1 period (p80).",
-          "source": "FACTS"
+          "text": "Momentum (12-1) is strong at the 82nd percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Exceptional quality regarding ROE and margin (p92).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is strong at the 79th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Quality (ROE/margin) is exceptional at the 94th percentile.",
+          "source": "(none)"
         }
       ],
       "to_watch": [
         {
-          "text": "Flat analyst dispersion (p72).",
-          "source": "FACTS"
+          "text": "Value (1/PE) is weak at the 15th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Weak value measured by 1/PE (p20).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat lowvol characteristics (p56).",
-          "source": "FACTS"
+          "text": "Lowvol is flat at the 55th percentile.",
+          "source": "(none)"
         }
       ],
       "data_gap": false
@@ -112,107 +139,26 @@
     "ITC.NS": {
       "in_favor": [
         {
-          "text": "Strong quality regarding ROE and margin (p84).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is strong at the 88th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Exceptional lowvol characteristics (p92).",
-          "source": "FACTS"
+          "text": "Quality (ROE/margin) is strong at the 85th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Value (1/PE) is strong at the 76th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Lowvol is exceptional at the 94th percentile.",
+          "source": "(none)"
         }
       ],
       "to_watch": [
         {
-          "text": "Weak momentum across the 12-1 period (p8).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong analyst dispersion (p88).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat value measured by 1/PE (p64).",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "APOLLOHOSP.NS": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum over the 12-1 period (p92).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong quality regarding ROE and margin (p76).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong lowvol characteristics (p76).",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak analyst dispersion (p16).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak value measured by 1/PE (p24).",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "HDFCBANK.NS": {
-      "in_favor": [
-        {
-          "text": "Strong value measured by 1/PE (p76).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional lowvol characteristics (p92).",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak momentum across the 12-1 period (p24).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong analyst dispersion (p84).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak quality regarding ROE and margin (p20).",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "KOTAKBANK.NS": {
-      "in_favor": [
-        {
-          "text": "Strong momentum over the 12-1 period (p76).",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat analyst dispersion (p56).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak quality regarding ROE and margin (p28).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat value measured by 1/PE (p52).",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat lowvol characteristics (p64).",
-          "source": "FACTS"
+          "text": "Momentum (12-1) is weak at the 6th percentile.",
+          "source": "(none)"
         }
       ],
       "data_gap": false
@@ -220,53 +166,107 @@
     "ADANIPORTS.NS": {
       "in_favor": [
         {
-          "text": "Exceptional momentum over the 12-1 period (p92).",
-          "source": "FACTS"
+          "text": "Momentum (12-1) is exceptional at the 94th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Exceptional analyst dispersion (p92).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is exceptional at the 94th percentile.",
+          "source": "(none)"
         }
       ],
       "to_watch": [
         {
-          "text": "Flat quality regarding ROE and margin (p48).",
-          "source": "FACTS"
+          "text": "Quality (ROE/margin) is flat at the 45th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Flat value measured by 1/PE (p44).",
-          "source": "FACTS"
+          "text": "Value (1/PE) is flat at the 55th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Weak lowvol characteristics (p16).",
-          "source": "FACTS"
+          "text": "Lowvol is weak at the 21st percentile.",
+          "source": "(none)"
         }
       ],
       "data_gap": false
     },
-    "TCS.NS": {
+    "APOLLOHOSP.NS": {
       "in_favor": [
         {
-          "text": "Exceptional quality regarding ROE and margin (p92).",
-          "source": "FACTS"
+          "text": "Momentum (12-1) is exceptional at the 94th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Lowvol is strong at the 79th percentile.",
+          "source": "(none)"
         }
       ],
       "to_watch": [
         {
-          "text": "Weak momentum across the 12-1 period (p16).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is weak at the 24th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Weak analyst dispersion (p28).",
-          "source": "FACTS"
+          "text": "Quality (ROE/margin) is flat at the 73rd percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Flat value measured by 1/PE (p72).",
-          "source": "FACTS"
+          "text": "Value (1/PE) is weak at the 18th percentile.",
+          "source": "(none)"
+        }
+      ],
+      "data_gap": false
+    },
+    "SUNPHARMA.NS": {
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is strong at the 76th percentile.",
+          "source": "(none)"
         },
         {
-          "text": "Weak lowvol characteristics (p32).",
-          "source": "FACTS"
+          "text": "Analyst dispersion is strong at the 76th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Lowvol is exceptional at the 94th percentile.",
+          "source": "(none)"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Quality (ROE/margin) is weak at the 36th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Value (1/PE) is weak at the 33rd percentile.",
+          "source": "(none)"
+        }
+      ],
+      "data_gap": false
+    },
+    "KOTAKBANK.NS": {
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is strong at the 79th percentile.",
+          "source": "(none)"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is flat at the 58th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Quality (ROE/margin) is weak at the 27th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Value (1/PE) is flat at the 64th percentile.",
+          "source": "(none)"
+        },
+        {
+          "text": "Lowvol is flat at the 64th percentile.",
+          "source": "(none)"
         }
       ],
       "data_gap": false

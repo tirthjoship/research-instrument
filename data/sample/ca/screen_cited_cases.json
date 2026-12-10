@@ -1,275 +1,55 @@
 {
-  "as_of": "2026-12-09",
+  "as_of": "2026-12-10",
   "cases": {
     "CNQ.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) ranking at percentile 92.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional quality based on ROE/margin ranking at percentile 92.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional value measured by 1/PE ranking at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat analyst dispersion ranking at percentile 49.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak lowvol ranking at percentile 22.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "CVE.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) ranking at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional analyst dispersion ranking at percentile 92.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong quality based on ROE/margin ranking at percentile 89.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional value measured by 1/PE ranking at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak lowvol ranking at percentile 8.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "SU.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) ranking at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong quality based on ROE/margin ranking at percentile 78.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional value measured by 1/PE ranking at percentile 92.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat analyst dispersion ranking at percentile 51.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak lowvol ranking at percentile 32.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "QSR.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional analyst dispersion ranking at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional quality based on ROE/margin ranking at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat momentum (12-1) ranking at percentile 59.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat value measured by 1/PE ranking at percentile 62.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat lowvol ranking at percentile 49.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "IMO.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional momentum (12-1) ranking at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong quality based on ROE/margin ranking at percentile 86.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong value measured by 1/PE ranking at percentile 89.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Weak analyst dispersion ranking at percentile 35.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak lowvol ranking at percentile 30.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "CNR.TO": {
-      "in_favor": [
-        {
-          "text": "Strong momentum (12-1) ranking at percentile 86.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat analyst dispersion ranking at percentile 62.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat quality based on ROE/margin ranking at percentile 73.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat value measured by 1/PE ranking at percentile 51.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat lowvol ranking at percentile 65.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "CM.TO": {
-      "in_favor": [
-        {
-          "text": "Strong value measured by 1/PE ranking at percentile 81.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong lowvol ranking at percentile 76.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat momentum (12-1) ranking at percentile 70.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat analyst dispersion ranking at percentile 70.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat quality based on ROE/margin ranking at percentile 51.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "TD.TO": {
-      "in_favor": [
-        {
-          "text": "Strong momentum (12-1) ranking at percentile 78.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong value measured by 1/PE ranking at percentile 78.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Strong lowvol ranking at percentile 89.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat analyst dispersion ranking at percentile 43.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak quality based on ROE/margin ranking at percentile 38.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
     "BAM.TO": {
-      "in_favor": [
-        {
-          "text": "Strong analyst dispersion ranking at percentile 78.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Exceptional quality based on ROE/margin ranking at percentile 95.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat momentum (12-1) ranking at percentile 43.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat value measured by 1/PE ranking at percentile 59.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Weak lowvol ranking at percentile 16.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     },
-    "RY.TO": {
-      "in_favor": [
-        {
-          "text": "Exceptional lowvol ranking at percentile 92.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Flat momentum (12-1) ranking at percentile 57.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat analyst dispersion ranking at percentile 68.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat quality based on ROE/margin ranking at percentile 59.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Flat value measured by 1/PE ranking at percentile 73.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
+    "TD.TO": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
+    },
+    "BNS.TO": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
+    },
+    "ATD.TO": {
+      "in_favor": [],
+      "to_watch": [],
+      "data_gap": true
     }
   }
 }
