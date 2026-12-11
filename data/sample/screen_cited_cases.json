@@ -1,28 +1,32 @@
 {
-  "as_of": "2026-12-10",
+  "as_of": "2026-12-11",
   "cases": {
     "SPG": {
       "in_favor": [
         {
-          "text": "Quality (ROE/margin) is exceptional at percentile 95.",
+          "text": "Quality (ROE/margin) is exceptional (p95).",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is strong at percentile 85.",
+          "text": "Value (1/PE) is strong (p82).",
           "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is strong at percentile 81.",
+          "text": "Lowvol is strong (p85).",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat at percentile 65.",
+          "text": "Momentum (12-1) is flat (p63).",
           "source": "FACTS"
         },
         {
-          "text": "Market sentiment shows recent neutral sentiment (0.00) with 1 mention in the last 30 days.",
+          "text": "Analyst dispersion is exceptional (p92).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Market sentiment shows recent neutral sentiment (0.00) with 1 mention in the last 30d.",
           "source": "FACTS"
         }
       ],
@@ -31,21 +35,25 @@
     "TRGP": {
       "in_favor": [
         {
-          "text": "Momentum (12-1) is exceptional at percentile 92.",
+          "text": "Momentum (12-1) is exceptional (p92).",
           "source": "FACTS"
         },
         {
-          "text": "Quality (ROE/margin) is exceptional at percentile 93.",
+          "text": "Quality (ROE/margin) is exceptional (p92).",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Lowvol is weak at percentile 37.",
+          "text": "Analyst dispersion is exceptional (p95).",
           "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat at percentile 45.",
+          "text": "Value (1/PE) is flat (p46).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is weak (p36).",
           "source": "FACTS"
         }
       ],
@@ -54,67 +62,25 @@
     "EOG": {
       "in_favor": [
         {
-          "text": "Value (1/PE) is exceptional at percentile 95.",
+          "text": "Momentum (12-1) is strong (p89).",
           "source": "FACTS"
         },
         {
-          "text": "Momentum (12-1) is strong at percentile 88.",
+          "text": "Value (1/PE) is exceptional (p95).",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Quality (ROE/margin) is flat at percentile 66.",
+          "text": "Analyst dispersion is strong (p89).",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is flat at percentile 52.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "MSI": {
-      "in_favor": [
-        {
-          "text": "Quality (ROE/margin) is exceptional at percentile 94.",
+          "text": "Quality (ROE/margin) is flat (p64).",
           "source": "FACTS"
         },
         {
-          "text": "Momentum (12-1) is strong at percentile 87.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Lowvol is strong at percentile 80.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Value (1/PE) is weak at percentile 17.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "HAS": {
-      "in_favor": [
-        {
-          "text": "Quality (ROE/margin) is exceptional at percentile 95.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Momentum (12-1) is strong at percentile 81.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Value (1/PE) is strong at percentile 79.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Lowvol is weak at percentile 34.",
+          "text": "Lowvol is flat (p52).",
           "source": "FACTS"
         }
       ],
@@ -123,21 +89,79 @@
     "ITW": {
       "in_favor": [
         {
-          "text": "Quality (ROE/margin) is exceptional at percentile 95.",
+          "text": "Quality (ROE/margin) is exceptional (p95).",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is exceptional at percentile 90.",
+          "text": "Lowvol is exceptional (p90).",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat at percentile 46.",
+          "text": "Momentum (12-1) is flat (p43).",
           "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat at percentile 52.",
+          "text": "Analyst dispersion is strong (p83).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is flat (p52).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "HAS": {
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is strong (p81).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is strong (p79).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is flat (p61).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is weak (p33).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "MSI": {
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is strong (p87).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is exceptional (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is strong (p80).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is strong (p80).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is weak (p18).",
           "source": "FACTS"
         }
       ],
@@ -146,21 +170,25 @@
     "CL": {
       "in_favor": [
         {
-          "text": "Quality (ROE/margin) is exceptional at percentile 95.",
+          "text": "Quality (ROE/margin) is exceptional (p95).",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is exceptional at percentile 91.",
+          "text": "Lowvol is exceptional (p91).",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Value (1/PE) is weak at percentile 23.",
+          "text": "Momentum (12-1) is flat (p61).",
           "source": "FACTS"
         },
         {
-          "text": "Momentum (12-1) is flat at percentile 63.",
+          "text": "Analyst dispersion is strong (p81).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is weak (p24).",
           "source": "FACTS"
         }
       ],
@@ -169,44 +197,25 @@
     "CINF": {
       "in_favor": [
         {
-          "text": "Value (1/PE) is exceptional at percentile 95.",
+          "text": "Value (1/PE) is exceptional (p95).",
           "source": "FACTS"
         },
         {
-          "text": "Lowvol is strong at percentile 88.",
+          "text": "Lowvol is strong (p88).",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat at percentile 48.",
+          "text": "Momentum (12-1) is flat (p45).",
           "source": "FACTS"
         },
         {
-          "text": "Quality (ROE/margin) is flat at percentile 47.",
-          "source": "FACTS"
-        }
-      ],
-      "data_gap": false
-    },
-    "BBY": {
-      "in_favor": [
-        {
-          "text": "Momentum (12-1) is exceptional at percentile 92.",
+          "text": "Analyst dispersion is exceptional (p95).",
           "source": "FACTS"
         },
         {
-          "text": "Quality (ROE/margin) is strong at percentile 89.",
-          "source": "FACTS"
-        },
-        {
-          "text": "Value (1/PE) is strong at percentile 87.",
-          "source": "FACTS"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Lowvol is weak at percentile 20.",
+          "text": "Quality (ROE/margin) is flat (p46).",
           "source": "FACTS"
         }
       ],
@@ -215,21 +224,56 @@
     "NTAP": {
       "in_favor": [
         {
-          "text": "Momentum (12-1) is exceptional at percentile 93.",
+          "text": "Momentum (12-1) is exceptional (p93).",
           "source": "FACTS"
         },
         {
-          "text": "Quality (ROE/margin) is exceptional at percentile 95.",
+          "text": "Quality (ROE/margin) is exceptional (p95).",
           "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Lowvol is weak at percentile 14.",
+          "text": "Analyst dispersion is flat (p62).",
           "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat at percentile 60.",
+          "text": "Value (1/PE) is flat (p60).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is weak (p13).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "AIZ": {
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is strong (p77).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is strong (p87).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is strong (p76).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Recent buzz shows mildly positive sentiment (0.36) with 160 mentions in the last 30d.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is flat (p51).",
           "source": "FACTS"
         }
       ],
