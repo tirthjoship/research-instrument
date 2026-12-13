@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any, Protocol
 
@@ -20,6 +20,7 @@ from domain.advisor import (
     AdviceItem,
     BookLine,
     Tier,
+    account_rank,
     book_total_cad,
     classify_tier,
     concentration_advice,
@@ -56,6 +57,21 @@ class AdviceReport:
     sector_weights: dict[str, float]
     tier_weights: dict[Tier, float]
     warnings: tuple[str, ...]
+    targets: dict[Tier, float] = field(default_factory=lambda: dict(TIER_TARGETS))
+
+
+def _sale_line(lines: list[BookLine], ticker: str) -> BookLine | None:
+    """The line a glide sale is taken from: first in trim account order, largest first."""
+    held = [
+        ln
+        for ln in lines
+        if ln.ticker == ticker and ln.quantity > 0 and ln.market_value_cad > 0
+    ]
+    if not held:
+        return None
+    return min(
+        held, key=lambda ln: (account_rank(ln.account_type), -ln.market_value_cad)
+    )
 
 
 def load_explainers(
@@ -93,40 +109,34 @@ class AdviseUseCase:
         as_of_s = as_of.isoformat()
         warnings: list[str] = []
         lines, qty = self._build_lines(holdings, overrides, as_of, warnings)
-        cash_cad = self._cash_cad(cash, warnings)
+        cash_cad_by = self._cash_in_cad(cash, warnings)
+        cash_cad = sum(cad for _, cad in cash_cad_by)
         stale = (as_of - holdings_on).days > STALE_DAYS
 
         if not stale:
             self._close_changed(qty, as_of_s)
         month = as_of_s[:7]
         blocked = self._ledger.blocked_tickers(month)
+        targets = self._ledger.effective_targets()
         items = [
             *concentration_advice(lines, cash_cad, as_of_s, blocked, fractional),
             *moonshot_limits(lines, cash_cad, as_of_s),
             *review_alerts(lines, as_of_s, blocked),
             *glide_queue(
-                lines, cash_cad, as_of_s, blocked, self._ledger.glide_queued(month)
+                lines,
+                cash_cad,
+                as_of_s,
+                blocked,
+                self._ledger.glide_queued(month),
+                core_target=targets[Tier.CORE],
             ),
         ]
         weights = tier_weights(lines, cash_cad)
-        for trim in [i for i in items if i.kind == "trim"]:
-            if (
-                trim.amount_cad is None
-                or trim.currency is None
-                or trim.account_type is None
-            ):
-                raise ValueError(
-                    f"trim item missing amount/currency/account: {trim.key}"
-                )
+        sources = self._route_sources(items, lines, cash_cad_by, warnings)
+        for amount, currency, account, subject in sources:
             items.append(
                 route_proceeds(
-                    trim.amount_cad,
-                    trim.currency,
-                    trim.account_type,
-                    weights,
-                    TIER_TARGETS,
-                    as_of_s,
-                    trim.key,
+                    amount, currency, account, weights, targets, as_of_s, subject
                 )
             )
         if stale:
@@ -142,6 +152,7 @@ class AdviseUseCase:
             sector_weights=sector_weights(lines, cash_cad),
             tier_weights=weights,
             warnings=tuple(warnings),
+            targets=targets,
         )
         if not stale:
             self._write(report, lines, qty, cash_cad, as_of)
@@ -188,18 +199,69 @@ class AdviseUseCase:
             )
         return lines, qty
 
-    def _cash_cad(self, cash: list[CashBalance], warnings: list[str]) -> float:
-        total = 0.0
+    def _cash_in_cad(
+        self, cash: list[CashBalance], warnings: list[str]
+    ) -> list[tuple[CashBalance, float]]:
+        """Each cash balance with its CAD value; balances without an FX rate are dropped."""
+        out: list[tuple[CashBalance, float]] = []
         for c in cash:
             if c.currency == "CAD":
-                total += c.amount
+                out.append((c, c.amount))
                 continue
             rate = self._usdcad() if c.currency == "USD" else None
             if rate is None:
                 warnings.append(f"no_fx_cash:{c.account_type}:{c.currency}")
                 continue
-            total += c.amount * rate
-        return total
+            out.append((c, c.amount * rate))
+        return out
+
+    def _route_sources(
+        self,
+        items: list[AdviceItem],
+        lines: list[BookLine],
+        cash: list[tuple[CashBalance, float]],
+        warnings: list[str],
+    ) -> list[tuple[float, str, str, str]]:
+        """(amount CAD, currency, account, subject) for every pot of money to route.
+
+        Trim proceeds, idle cash not already pending in an open route item, and
+        owner-accepted glide sales that have never been routed.
+        """
+        out: list[tuple[float, str, str, str]] = []
+        for trim in [i for i in items if i.kind == "trim"]:
+            if (
+                trim.amount_cad is None
+                or trim.currency is None
+                or trim.account_type is None
+            ):
+                raise ValueError(
+                    f"trim item missing amount/currency/account: {trim.key}"
+                )
+            out.append((trim.amount_cad, trim.currency, trim.account_type, trim.key))
+        pending = self._ledger.routed_subjects(open_only=True)
+        for bal, cad in cash:
+            subject = f"cash:{bal.account_type}:{bal.currency}"
+            if bal.amount > 0 and subject not in pending:
+                out.append((cad, bal.currency, bal.account_type, subject))
+        routed = self._ledger.routed_subjects()
+        for advice, decision in self._ledger.sold_glide_decisions():
+            key = str(advice["key"])
+            subject = f"glide:{key}"
+            if subject in routed:
+                continue
+            shares = decision.get("shares")
+            if shares is None:
+                warnings.append(f"glide_route_no_shares:{key}")
+                continue
+            line = _sale_line(lines, str(advice.get("ticker")))
+            if line is None:
+                warnings.append(f"glide_route_unpriced:{key}")
+                continue
+            per_share = line.market_value_cad / line.quantity
+            out.append(
+                (float(shares) * per_share, line.currency, line.account_type, subject)
+            )
+        return out
 
     def _close_changed(self, qty: dict[tuple[str, str], float], as_of_s: str) -> None:
         rows: list[dict[str, Any]] = []

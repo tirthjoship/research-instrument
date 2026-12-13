@@ -131,7 +131,8 @@ def _print_report(report: AdviceReport, titles: dict[str, str]) -> None:
             click.echo(f"  {_fmt_item(item, titles)}")
     click.echo("\nTier weights vs targets")
     for tier, w in report.tier_weights.items():
-        click.echo(f"  {tier.value:9} {w:6.1%}  target {TIER_TARGETS[tier]:.0%}")
+        target = report.targets.get(tier, TIER_TARGETS[tier])
+        click.echo(f"  {tier.value:9} {w:6.1%}  target {target:.0%}")
     if report.warnings:
         click.echo(f"\nWarnings: {', '.join(report.warnings)}")
 

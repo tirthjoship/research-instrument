@@ -185,3 +185,28 @@ def _push_with_identity(led: AdvisorLedger, msg: str) -> None:
 
 def test_files_constant() -> None:
     assert "advice" in ADVISOR_FILES and len(ADVISOR_FILES) == 7
+
+
+def test_effective_targets_latest_review_else_defaults(tmp_path: Path) -> None:
+    from domain.advisor import TIER_TARGETS, Tier
+
+    led = AdvisorLedger(str(tmp_path))
+    assert led.effective_targets() == TIER_TARGETS
+    led.append(
+        "tier_reviews",
+        [
+            {
+                "key": "2027Q2",
+                "targets": {"core": 0.5, "dynamic": 0.3, "moonshot": 0.2},
+            },
+            {
+                "key": "2027Q1",
+                "targets": {"core": 0.4, "dynamic": 0.4, "moonshot": 0.2},
+            },
+        ],
+    )
+    assert led.effective_targets() == {
+        Tier.CORE: 0.5,
+        Tier.DYNAMIC: 0.3,
+        Tier.MOONSHOT: 0.2,
+    }

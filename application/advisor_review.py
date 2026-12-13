@@ -17,7 +17,7 @@ from typing import Any
 
 from application.advisor_ledger import AdvisorLedger
 from application.holdings_risk import PriceProvider
-from domain.advisor import CORE_BUY, RULES_VERSION, TIER_TARGETS, Tier
+from domain.advisor import CORE_BUY, RULES_VERSION, Tier
 from domain.advisor_review import HORIZONS, decision_excess, quarter_key, review_tiers
 from domain.bootstrap import moving_block_bootstrap
 
@@ -177,9 +177,7 @@ def run_quarterly_review(
     reviews = ledger.read("tier_reviews")
     if any(r["key"] == quarter for r in reviews):
         raise ValueError(f"quarter {quarter} already reviewed")
-    current = {t: TIER_TARGETS[t] for t in Tier}
-    if reviews:
-        current = {Tier(k): float(v) for k, v in reviews[-1]["targets"].items()}
+    current = ledger.effective_targets()
 
     to_cad = _fx_to_cad(prices)
     snaps = [

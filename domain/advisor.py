@@ -131,7 +131,8 @@ def sector_weights(lines: list[BookLine], cash_cad: float) -> dict[str, float]:
     return out
 
 
-def _account_rank(account_type: str) -> int:
+def account_rank(account_type: str) -> int:
+    """Trim order of an account label (lower sells first)."""
     try:
         return ACCOUNT_ORDER.index(account_type)
     except ValueError:
@@ -160,7 +161,7 @@ def _split_trim(
             continue
         q, mv, cur = held.get(ln.account_type, (0.0, 0.0, ln.currency))
         held[ln.account_type] = (q + ln.quantity, mv + ln.market_value_cad, cur)
-    order = sorted(held, key=lambda a: (_account_rank(a), -held[a][1], a))
+    order = sorted(held, key=lambda a: (account_rank(a), -held[a][1], a))
     items: list[AdviceItem] = []
     remaining = amount_cad
     for acct in order:
@@ -328,7 +329,7 @@ def concentration_advice(
         key=lambda i: (
             kind_rank.get(i.kind, 9),
             i.ticker or i.sector or "",
-            _account_rank(i.account_type or ""),
+            account_rank(i.account_type or ""),
         )
     )
     return items
@@ -475,10 +476,12 @@ def glide_queue(
     as_of: str,
     blocked: frozenset[str],
     already_queued_this_month: bool,
+    core_target: float = TIER_TARGETS[Tier.CORE],
 ) -> list[AdviceItem]:
+    """Up to two flagged non-core names per month while Core is below core_target."""
     if already_queued_this_month:
         return []
-    if tier_weights(lines, cash_cad)[Tier.CORE] >= TIER_TARGETS[Tier.CORE] - _EPS:
+    if tier_weights(lines, cash_cad)[Tier.CORE] >= core_target - _EPS:
         return []
     cands = _flagged(
         [ln for ln in lines if ln.tier is not Tier.CORE],

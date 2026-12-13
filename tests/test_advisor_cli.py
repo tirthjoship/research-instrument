@@ -262,3 +262,20 @@ def test_score_calls_through(monkeypatch: pytest.MonkeyPatch, ledger_dir: Path) 
     res = CliRunner().invoke(cli, ["advise-score", "--ledger", str(ledger_dir)])
     assert res.exit_code == 0, res.output
     assert "2" in res.output and "skipped" in res.output and "pending" in res.output
+
+
+def test_advise_tier_table_shows_effective_targets(
+    monkeypatch: pytest.MonkeyPatch, ledger_dir: Path, holdings: Path
+) -> None:
+    import dataclasses
+
+    rep = dataclasses.replace(
+        _report(False),
+        targets={Tier.CORE: 0.4, Tier.DYNAMIC: 0.4, Tier.MOONSHOT: 0.2},
+    )
+    monkeypatch.setattr(ac, "_advise_use_case", lambda ledger: _FakeUC(rep))
+    res = _advise(["--holdings", str(holdings), "--ledger", str(ledger_dir)])
+    assert res.exit_code == 0, res.output  # type: ignore[attr-defined]
+    out = res.output  # type: ignore[attr-defined]
+    assert "core       30.0%  target 40%" in out
+    assert "dynamic    50.0%  target 40%" in out

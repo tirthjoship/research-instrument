@@ -168,3 +168,113 @@ def test_explainers_have_all_keys_with_sources() -> None:
             assert str(entry[field]).strip(), (key, field)
         sources = entry["sources"]
         assert isinstance(sources, list) and sources
+
+
+# --- routing: idle cash, owner-accepted glide sales, effective targets -------
+
+
+def _routes(rep) -> dict[str, object]:
+    return {i.key: i for i in rep.items if i.kind == "route"}
+
+
+def test_idle_cash_routed_per_account_currency(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path, fx=2.0)
+    cash = [
+        CashBalance("TFSA", "USD", 500.0),
+        CashBalance("RRSP", "CAD", 300.0),
+        CashBalance("FHSA", "CAD", 0.0),
+    ]
+    rep = uc.run(_book(), cash, {}, AS_OF, AS_OF)
+    routes = _routes(rep)
+    usd = routes[f"{AS_OF}|route|cash:TFSA:USD"]
+    cad = routes[f"{AS_OF}|route|cash:RRSP:CAD"]
+    assert usd.amount_cad == pytest.approx(1000.0)
+    assert (usd.currency, usd.account_type, usd.ticker) == ("USD", "TFSA", "VOO")
+    assert cad.amount_cad == pytest.approx(300.0) and cad.ticker == "VFV.TO"
+    assert not any("cash:FHSA" in k for k in routes)
+
+
+def test_idle_cash_not_rerouted_while_open(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    cash = [CashBalance("RRSP", "CAD", 300.0)]
+    uc.run(_book(), cash, {}, AS_OF, AS_OF)
+    later = AS_OF + timedelta(days=7)
+    rep = uc.run(_book(), cash, {}, later, later)
+    assert not any("cash:RRSP:CAD" in k for k in _routes(rep))
+    first = f"{AS_OF}|route|cash:RRSP:CAD"
+    ledger.record_decision(first, "declined", None, "", later)
+    later2 = later + timedelta(days=7)
+    rep2 = uc.run(_book(), cash, {}, later2, later2)
+    assert f"{later2}|route|cash:RRSP:CAD" in _routes(rep2)
+
+
+def _seed_glide(ledger: AdvisorLedger, action: str, shares: float | None) -> str:
+    key = "2026-11-02|glide|BBB.TO|None"
+    ledger.append(
+        "advice",
+        [
+            {
+                "key": key,
+                "as_of": "2026-11-02",
+                "kind": "glide",
+                "ticker": "BBB.TO",
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+    ledger.record_decision(key, action, shares, "", date(2026, 11, 3))
+    return key
+
+
+def test_accepted_glide_sale_routed_once(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    gk = _seed_glide(ledger, "accepted", 4.0)
+    rep = uc.run(_book(), [], {}, AS_OF, AS_OF)
+    route = _routes(rep)[f"{AS_OF}|route|glide:{gk}"]
+    assert route.amount_cad == pytest.approx(400.0)  # 4 shares x 100 CAD
+    assert (route.currency, route.account_type) == ("CAD", "TFSA")
+    later = AS_OF + timedelta(days=7)
+    rep2 = uc.run(_book(), [], {}, later, later)
+    assert not any("glide:" in k for k in _routes(rep2))
+
+
+def test_declined_glide_not_routed_and_missing_shares_warned(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    _seed_glide(ledger, "declined", None)
+    rep = uc.run(_book(), [], {}, AS_OF, AS_OF)
+    assert not any("glide:" in k for k in _routes(rep))
+
+    uc2, ledger2 = _uc(tmp_path / "b")
+    gk = _seed_glide(ledger2, "accepted", None)
+    rep2 = uc2.run(_book(), [], {}, AS_OF, AS_OF)
+    assert not any("glide:" in k for k in _routes(rep2))
+    assert f"glide_route_no_shares:{gk}" in rep2.warnings
+
+
+def test_routing_uses_effective_targets(tmp_path: Path) -> None:
+    from domain.advisor import TIER_TARGETS, Tier
+
+    uc, ledger = _uc(tmp_path)
+    rep = uc.run(_book(), [], {}, AS_OF, AS_OF)
+    assert rep.targets == TIER_TARGETS
+    assert all(r.ticker == "VFV.TO" for r in _routes(rep).values())
+
+    uc2, ledger2 = _uc(tmp_path / "b")
+    ledger2.append(
+        "tier_reviews",
+        [
+            {
+                "key": "2026Q2",
+                "targets": {"core": 0.3, "dynamic": 0.5, "moonshot": 0.2},
+            },
+            {
+                "key": "2026Q3",
+                "targets": {"core": 0.1, "dynamic": 0.5, "moonshot": 0.4},
+            },
+        ],
+    )
+    rep2 = uc2.run(_book(), [], {}, AS_OF, AS_OF)
+    assert rep2.targets == {Tier.CORE: 0.1, Tier.DYNAMIC: 0.5, Tier.MOONSHOT: 0.4}
+    routes = list(_routes(rep2).values())
+    assert routes and all(r.ticker is None for r in routes)
+    assert all("moonshot" in r.reason for r in routes)

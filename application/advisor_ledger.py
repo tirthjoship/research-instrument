@@ -12,7 +12,7 @@ from application.track_record_store import (
     committed_text,
     verify_append_only,
 )
-from domain.advisor import RULES_VERSION
+from domain.advisor import RULES_VERSION, TIER_TARGETS, Tier
 
 ADVISOR_FILES: tuple[str, ...] = (
     "advice",
@@ -26,6 +26,14 @@ ADVISOR_FILES: tuple[str, ...] = (
 DEFAULT_LEDGER = "../research-instrument-ledger"
 _ACTIONABLE = ("trim", "route", "glide")
 _ACTIONS = ("accepted", "modified", "declined")
+_SOLD = ("accepted", "modified")
+_ROUTE_MARK = "|route|"
+
+
+def route_subject(key: str) -> str | None:
+    """Source subject of a route key (`{as_of}|route|{subject}`), else None."""
+    _, sep, subject = key.partition(_ROUTE_MARK)
+    return subject if sep else None
 
 
 def resolve_ledger_root() -> str:
@@ -80,6 +88,39 @@ class AdvisorLedger:
             r.get("kind") == "glide" and str(r.get("as_of", "")).startswith(month)
             for r in self._store.read("advice")
         )
+
+    def effective_targets(self) -> dict[Tier, float]:
+        """Targets of the latest tier review (by quarter key), else TIER_TARGETS."""
+        reviews = self._store.read("tier_reviews")
+        if not reviews:
+            return dict(TIER_TARGETS)
+        latest = max(reviews, key=lambda r: str(r["key"]))
+        return {Tier(k): float(v) for k, v in dict(latest["targets"]).items()}
+
+    def routed_subjects(self, open_only: bool = False) -> set[str]:
+        """Subjects of route items ever written (or only those still open)."""
+        rows = self.open_items() if open_only else self._store.read("advice")
+        out: set[str] = set()
+        for r in rows:
+            if r.get("kind") != "route":
+                continue
+            subject = route_subject(str(r["key"]))
+            if subject is not None:
+                out.add(subject)
+        return out
+
+    def sold_glide_decisions(self) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+        """(glide advice row, decision row) for glide items the owner sold."""
+        glides = {
+            str(r["key"]): r
+            for r in self._store.read("advice")
+            if r.get("kind") == "glide"
+        }
+        return [
+            (glides[str(d["advice_key"])], d)
+            for d in self._store.read("decisions")
+            if str(d["advice_key"]) in glides and d.get("action") in _SOLD
+        ]
 
     def record_decision(
         self, advice_key: str, action: str, shares: float | None, note: str, on: date

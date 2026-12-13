@@ -253,3 +253,11 @@ def test_review_alert_one_per_ticker_and_blocked() -> None:
 @pytest.mark.parametrize("fn", [lambda: review_alerts([], AS_OF, frozenset())])
 def test_review_empty(fn) -> None:
     assert fn() == []
+
+
+def test_glide_uses_given_core_target() -> None:
+    lines = [_l("VOO", 20, Tier.CORE), _l("A", 80, verdict="TRIM", rs=-1.0)]
+    assert [i.ticker for i in _glide(lines)] == ["A"]  # core 0.2 < default 0.30
+    assert glide_queue(lines, 0.0, AS_OF, frozenset(), False, core_target=0.2) == []
+    got = glide_queue(lines, 0.0, AS_OF, frozenset(), False, core_target=0.5)
+    assert [i.ticker for i in got] == ["A"]
