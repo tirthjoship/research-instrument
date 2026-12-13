@@ -117,12 +117,41 @@ def test_sector_trim_largest_first() -> None:
     lines = [
         _line("SMALL", "TFSA", 5, qty=5),
         _line("MID", "TFSA", 8, qty=8),
-        _line("BIG", "TFSA", 9, qty=9),
+        _line("BIG", "TFSA", 10, qty=10),
         _line("BIG2", "TFSA", 9, qty=9),
         _line("BIG3", "TFSA", 9, qty=9),
-    ] + _filler(60, 6)
+    ] + _filler(59, 6)
     trims = [i for i in _advise(lines) if i.kind == "trim"]
     assert trims and trims[0].ticker == "BIG"
+
+
+def test_sector_trim_spills_to_next_name() -> None:
+    # 25 names x 2 = 0.50 sector weight; trim need 5 exceeds the largest name (2).
+    lines = [_line(f"T{i:02d}", "TFSA", 2, qty=2) for i in range(25)] + _filler(50, 5)
+    trims = [i for i in _advise(lines) if i.kind == "trim"]
+    assert [(t.ticker, t.amount_cad) for t in trims] == [
+        ("T00", pytest.approx(2.0)),
+        ("T01", pytest.approx(2.0)),
+        ("T02", pytest.approx(1.0)),
+    ]
+    assert sum(t.amount_cad or 0 for t in trims) == pytest.approx(
+        (0.50 - 0.35) * 100 / 3
+    )
+
+
+def test_blocked_ticker_never_sector_trim_source() -> None:
+    it = [_line(f"T{i}", "TFSA", 5, qty=5) for i in range(8)]
+    lines = it + _filler(60, 6)
+    trims = [i for i in _advise(lines, blocked=frozenset({"T0"})) if i.kind == "trim"]
+    assert trims and all(t.ticker != "T0" for t in trims)
+    assert trims[0].ticker == "T1"
+
+
+def test_exactly_hard_limit_no_trim_and_empty_book() -> None:
+    lines = [_line("A", "RRSP", 20, qty=20)] + _filler(80, 8)
+    assert not [i for i in _advise(lines) if i.kind == "trim"]
+    assert _advise([]) == []
+    assert _advise([_line("Z", "TFSA", 0.0, qty=0.0)]) == []
 
 
 def test_sector_trim_skips_already_trimmed() -> None:

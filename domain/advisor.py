@@ -171,6 +171,7 @@ def _split_trim(
         remaining -= take
         pps = mv / qty
         raw = min(take / pps, qty)
+        # Whole-shares flooring shortfall is deliberately not carried to the next account (conservative under-trim).
         if fractional:
             shares = min(_floor4(raw), qty)
             amount = take
@@ -330,4 +331,233 @@ def concentration_advice(
             _account_rank(i.account_type or ""),
         )
     )
+    return items
+
+
+# --- Tiers, routing, glide queue, review alerts ------------------------------
+
+_SMALL_CAP_USD = 2e9
+_TIER_ORDER: tuple[Tier, ...] = (Tier.CORE, Tier.DYNAMIC, Tier.MOONSHOT)
+
+
+def classify_tier(
+    ticker: str,
+    is_fund: bool,
+    market_cap_usd: float | None,
+    overrides: dict[str, Tier],
+) -> Tier:
+    if ticker in overrides:
+        return overrides[ticker]
+    if ticker in CORE_ETFS:
+        return Tier.CORE
+    if is_fund:
+        return Tier.DYNAMIC
+    if market_cap_usd is not None and market_cap_usd < _SMALL_CAP_USD:
+        return Tier.MOONSHOT
+    return Tier.DYNAMIC
+
+
+def tier_weights(lines: list[BookLine], cash_cad: float) -> dict[Tier, float]:
+    out = {t: 0.0 for t in _TIER_ORDER}
+    total = book_total_cad(lines, cash_cad)
+    if total <= 0:
+        return out
+    for ln in lines:
+        out[ln.tier] += ln.market_value_cad / total
+    return out
+
+
+def route_proceeds(
+    amount_cad: float,
+    currency: str,
+    account_type: str,
+    weights: dict[Tier, float],
+    targets: dict[Tier, float],
+    as_of: str,
+    source_key: str,
+) -> AdviceItem:
+    """Send proceeds to the tier furthest below target (ties: core, dynamic, moonshot)."""
+    tier = max(_TIER_ORDER, key=lambda t: targets[t] - weights.get(t, 0.0))
+    gap = targets[tier] - weights.get(tier, 0.0)
+    warnings: tuple[str, ...] = ()
+    ticker: str | None = None
+    if tier is Tier.CORE:
+        ticker = CORE_BUY[currency]
+        if currency == "USD" and account_type in ("TFSA", "FHSA"):
+            warnings = ("us_dividend_withholding_15pct",)
+    return AdviceItem(
+        key=f"{as_of}|route|{source_key}",
+        as_of=as_of,
+        kind="route",
+        ticker=ticker,
+        sector=None,
+        account_type=account_type,
+        currency=currency,
+        shares=None,
+        amount_cad=amount_cad,
+        reason=f"Route proceeds to the {tier.value} tier ({gap:.1%} below its target).",
+        explainer="tier_route",
+        warnings=warnings,
+        rules_version=RULES_VERSION,
+    )
+
+
+def _stop_item(
+    as_of: str, subject: str, ticker: str | None, reason: str, explainer: str
+) -> AdviceItem:
+    return AdviceItem(
+        key=make_key(as_of, "stop_adding", subject, None),
+        as_of=as_of,
+        kind="stop_adding",
+        ticker=ticker,
+        sector=None,
+        account_type=None,
+        currency=None,
+        shares=None,
+        amount_cad=None,
+        reason=reason,
+        explainer=explainer,
+        warnings=(),
+        rules_version=RULES_VERSION,
+    )
+
+
+def moonshot_limits(
+    lines: list[BookLine], cash_cad: float, as_of: str
+) -> list[AdviceItem]:
+    total = book_total_cad(lines, cash_cad)
+    if total <= 0:
+        return []
+    per_name: dict[str, float] = {}
+    for ln in lines:
+        if ln.tier is Tier.MOONSHOT:
+            per_name[ln.ticker] = per_name.get(ln.ticker, 0.0) + ln.market_value_cad
+    items: list[AdviceItem] = []
+    for ticker in sorted(per_name):
+        w = per_name[ticker] / total
+        if w > MOONSHOT_NAME_MAX + _EPS:
+            items.append(
+                _stop_item(
+                    as_of,
+                    f"moonshot:{ticker}",  # distinct from the stock-rule key for the same ticker
+                    ticker,
+                    f"{ticker} is {w:.1%} of the book (moonshot name max {MOONSHOT_NAME_MAX:.0%}); stop adding.",
+                    "moonshot_limit",
+                )
+            )
+    tier_w = sum(per_name.values()) / total
+    if tier_w >= MOONSHOT_MAX - _EPS:
+        items.append(
+            _stop_item(
+                as_of,
+                "moonshot_tier",
+                None,
+                f"moonshot tier at max ({tier_w:.1%} of the book, max {MOONSHOT_MAX:.0%}); stop adding.",
+                "moonshot_limit",
+            )
+        )
+    return items
+
+
+def _flagged(
+    lines: list[BookLine], verdicts: set[str], blocked: frozenset[str]
+) -> dict[str, list[BookLine]]:
+    out: dict[str, list[BookLine]] = {}
+    for ln in lines:
+        if ln.risk_verdict in verdicts and ln.ticker not in blocked:
+            out.setdefault(ln.ticker, []).append(ln)
+    return out
+
+
+def glide_queue(
+    lines: list[BookLine],
+    cash_cad: float,
+    as_of: str,
+    blocked: frozenset[str],
+    already_queued_this_month: bool,
+) -> list[AdviceItem]:
+    if already_queued_this_month:
+        return []
+    if tier_weights(lines, cash_cad)[Tier.CORE] >= TIER_TARGETS[Tier.CORE] - _EPS:
+        return []
+    cands = _flagged(
+        [ln for ln in lines if ln.tier is not Tier.CORE],
+        {"TRIM", "REVIEW"},
+        blocked,
+    )
+
+    def rs(ticker: str) -> float | None:
+        vals = [
+            ln.relative_strength
+            for ln in cands[ticker]
+            if ln.relative_strength is not None
+        ]
+        return min(vals) if vals else None
+
+    def rank(ticker: str) -> tuple[int, float, str]:
+        v = rs(ticker)
+        return (1, 0.0, ticker) if v is None else (0, v, ticker)
+
+    items: list[AdviceItem] = []
+    for ticker in sorted(cands, key=rank)[:2]:
+        first = cands[ticker][0]
+        verdict = (
+            "TRIM"
+            if any(ln.risk_verdict == "TRIM" for ln in cands[ticker])
+            else "REVIEW"
+        )
+        items.append(
+            AdviceItem(
+                key=make_key(as_of, "glide", ticker, None),
+                as_of=as_of,
+                kind="glide",
+                ticker=ticker,
+                sector=first.sector,
+                account_type=None,
+                currency=None,
+                shares=None,
+                amount_cad=sum(ln.market_value_cad for ln in cands[ticker]),
+                reason=(
+                    f"{ticker} ({verdict}) is a candidate to fund the Core "
+                    "while Core is below target."
+                ),
+                explainer="glide",
+                warnings=(),
+                rules_version=RULES_VERSION,
+            )
+        )
+    return items
+
+
+def review_alerts(
+    lines: list[BookLine], as_of: str, blocked: frozenset[str]
+) -> list[AdviceItem]:
+    items: list[AdviceItem] = []
+    flagged = _flagged(lines, {"TRIM"}, blocked)
+    for ticker in sorted(flagged):
+        group = flagged[ticker]
+        flags = {f for ln in group for f in ln.behavior_flags}
+        if "winner_past_stop" in flags:
+            explainer = "winner_past_stop"
+        elif "disposition_risk" in flags:
+            explainer = "disposition_risk"
+        else:
+            explainer = "trend_break"
+        items.append(
+            AdviceItem(
+                key=make_key(as_of, "review", ticker, None),
+                as_of=as_of,
+                kind="review",
+                ticker=ticker,
+                sector=group[0].sector,
+                account_type=None,
+                currency=None,
+                shares=None,
+                amount_cad=sum(ln.market_value_cad for ln in group),
+                reason=f"{ticker} risk verdict is TRIM ({explainer}); review the position.",
+                explainer=explainer,
+                warnings=(),
+                rules_version=RULES_VERSION,
+            )
+        )
     return items
