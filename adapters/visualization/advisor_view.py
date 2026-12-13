@@ -10,16 +10,18 @@ from __future__ import annotations
 
 import json
 import logging
+import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import streamlit as st
 
 from application.advise_use_case import load_explainers
-from application.advisor_ledger import resolve_ledger_root
+from application.advisor_ledger import open_advice, resolve_ledger_root
 from application.runtime_guard import is_local_runtime
 
 _KIND_ORDER = ("trim", "route", "glide", "stop_adding", "review")
@@ -53,6 +55,65 @@ def _latest(text: str) -> list[dict[str, Any]]:
         return []
     latest = max(str(r.get("as_of", "")) for r in rows)
     return [r for r in rows if str(r.get("as_of", "")) == latest]
+
+
+def _rows(text: str) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+def _remote_text(
+    name: str, repo: str, token: str, fetch: FetchFn, optional: bool
+) -> str:
+    url = f"https://api.github.com/repos/{repo}/contents/{name}.jsonl"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github.raw+json",
+    }
+    try:
+        return fetch(url, headers)
+    except urllib.error.HTTPError as exc:
+        if optional and exc.code == 404:
+            return ""  # file not created yet (no decisions/closures so far)
+        raise
+
+
+def load_open_items(
+    local_root: str | None,
+    month: str,
+    repo: str = "tirthjoship/research-instrument-ledger",
+    token: str | None = None,
+    fetch: FetchFn = _cached_fetch,
+) -> list[dict[str, Any]] | None:
+    """Open actionable items across all runs, or None when the ledger is unreachable."""
+    texts: dict[str, str] = {}
+    try:
+        names = ("advice", "decisions", "closures")
+        if local_root is not None and (Path(local_root) / "advice.jsonl").is_file():
+            for name in names:
+                path = Path(local_root) / f"{name}.jsonl"
+                texts[name] = path.read_text() if path.is_file() else ""
+        elif token:
+            for name in names:
+                texts[name] = _remote_text(
+                    name, repo, token, fetch, optional=name != "advice"
+                )
+        else:
+            return None
+        return open_advice(
+            _rows(texts["advice"]),
+            _rows(texts["decisions"]),
+            _rows(texts["closures"]),
+            month,
+        )
+    except (ValueError, KeyError) as exc:  # json.JSONDecodeError subclasses ValueError
+        _log.warning(
+            "advisor ledger malformed (%s); treating as not connected",
+            type(exc).__name__,
+        )
+        return None
+    except Exception as exc:  # noqa: BLE001 - never raise into the tab
+        _log.warning("advisor ledger fetch failed (%s)", type(exc).__name__)
+        return None
 
 
 def load_latest_advice(
@@ -118,6 +179,22 @@ def advisor_rows(
     return out
 
 
+def open_item_rows(items: list[dict[str, Any]]) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    for r in items:
+        kind = str(r.get("kind", ""))
+        out.append(
+            {
+                "Action": _KIND_LABELS.get(kind, kind),
+                "Ticker": str(r.get("ticker") or ""),
+                "Account": str(r.get("account_type") or ""),
+                "Issued": str(r.get("as_of") or ""),
+                "Key": str(r.get("key") or ""),
+            }
+        )
+    return out
+
+
 def summary_line(items: list[dict[str, Any]]) -> str:
     counts = Counter(str(r.get("kind")) for r in items)
     parts = [f"{counts[k]} {k.replace('_', ' ')}" for k in _KIND_ORDER if counts[k]]
@@ -153,16 +230,23 @@ def owner_view_allowed(
 def render_advisor_section(
     items: list[dict[str, Any]] | None,
     explainers: dict[str, Any] | None = None,
+    open_items: list[dict[str, Any]] | None = None,
 ) -> None:
     st.subheader("Advisor")
     if items is None:
         st.caption("Private ledger not connected")
         return
     st.caption(summary_line(items))
+    ex = explainers or {}
+    if items:
+        st.dataframe(advisor_rows(items, ex), hide_index=True, use_container_width=True)
+    if open_items:
+        st.caption("Open items (waiting for a decision)")
+        st.dataframe(
+            open_item_rows(open_items), hide_index=True, use_container_width=True
+        )
     if not items:
         return
-    ex = explainers or {}
-    st.dataframe(advisor_rows(items, ex), hide_index=True, use_container_width=True)
     used = list(dict.fromkeys(str(r.get("explainer")) for r in items))
     for key in used:
         info = ex.get(key)
@@ -188,9 +272,11 @@ def render_advisor_from_environment() -> None:
         return
     root = resolve_ledger_root()
     local = root if (Path(root) / "advice.jsonl").is_file() else None
-    items = load_latest_advice(local, token=_secret_token())
+    token = _secret_token()
+    items = load_latest_advice(local, token=token)
+    open_items = load_open_items(local, date.today().isoformat()[:7], token=token)
     try:
         explainers = load_explainers()
     except Exception:  # noqa: BLE001 - explainers are optional decoration
         explainers = {}
-    render_advisor_section(items, explainers)
+    render_advisor_section(items, explainers, open_items)

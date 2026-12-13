@@ -41,6 +41,36 @@ def resolve_ledger_root() -> str:
     return os.environ.get("RI_PRIVATE_LEDGER", DEFAULT_LEDGER)
 
 
+def _closed(
+    decisions: list[dict[str, Any]], closures: list[dict[str, Any]]
+) -> set[str]:
+    keys = {str(r["advice_key"]) for r in decisions}
+    keys |= {str(r["advice_key"]) for r in closures}
+    return keys
+
+
+def open_advice(
+    advice: list[dict[str, Any]],
+    decisions: list[dict[str, Any]],
+    closures: list[dict[str, Any]],
+    month: str | None = None,
+) -> list[dict[str, Any]]:
+    """Actionable advice rows with no decision or closure (see AdvisorLedger.open_items)."""
+    closed = _closed(decisions, closures)
+    out: list[dict[str, Any]] = []
+    for r in advice:
+        if r.get("kind") not in _ACTIONABLE or str(r["key"]) in closed:
+            continue
+        if (
+            month is not None
+            and r.get("kind") == "glide"
+            and str(r.get("as_of", ""))[:7] < month
+        ):
+            continue
+        out.append(r)
+    return out
+
+
 class AdvisorLedger:
     def __init__(self, root: str) -> None:
         self._root = root
@@ -60,20 +90,28 @@ class AdvisorLedger:
             raise ValueError(f"unknown ledger file: {name}")
 
     def _closed_keys(self) -> set[str]:
-        keys = {str(r["advice_key"]) for r in self._store.read("decisions")}
-        keys |= {str(r["advice_key"]) for r in self._store.read("closures")}
-        return keys
+        return _closed(self._store.read("decisions"), self._store.read("closures"))
 
-    def open_items(self) -> list[dict[str, Any]]:
-        closed = self._closed_keys()
-        return [
-            r
-            for r in self._store.read("advice")
-            if r.get("kind") in _ACTIONABLE and str(r["key"]) not in closed
-        ]
+    def open_items(self, month: str | None = None) -> list[dict[str, Any]]:
+        """Actionable items with no decision or closure.
+
+        With `month` (YYYY-MM), glide items issued before that month have
+        expired and are left out.
+        """
+        return open_advice(
+            self._store.read("advice"),
+            self._store.read("decisions"),
+            self._store.read("closures"),
+            month,
+        )
 
     def blocked_tickers(self, month: str) -> frozenset[str]:
-        blocked = {str(r["ticker"]) for r in self.open_items() if r.get("ticker")}
+        """Tickers concentration advice must skip: open trims, plus trims issued this month."""
+        blocked = {
+            str(r["ticker"])
+            for r in self.open_items()
+            if r.get("kind") == "trim" and r.get("ticker")
+        }
         for r in self._store.read("advice"):
             if (
                 r.get("kind") == "trim"
@@ -82,6 +120,25 @@ class AdvisorLedger:
             ):
                 blocked.add(str(r["ticker"]))
         return frozenset(blocked)
+
+    def review_blocked(self, month: str) -> frozenset[str]:
+        """Tickers review alerts and the glide queue skip: blocked_tickers plus
+        tickers of glide items still open in this month."""
+        glides = {
+            str(r["ticker"])
+            for r in self.open_items(month)
+            if r.get("kind") == "glide" and r.get("ticker")
+        }
+        return self.blocked_tickers(month) | glides
+
+    def pending_trims(self) -> dict[str, float]:
+        """CAD amount of open (not yet decided or seen in holdings) trims per ticker."""
+        out: dict[str, float] = {}
+        for r in self.open_items():
+            if r.get("kind") == "trim" and r.get("ticker"):
+                t = str(r["ticker"])
+                out[t] = out.get(t, 0.0) + float(r.get("amount_cad") or 0.0)
+        return out
 
     def glide_queued(self, month: str) -> bool:
         return any(

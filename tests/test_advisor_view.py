@@ -191,6 +191,7 @@ def test_hosted_without_owner_mode_never_reads_ledger(
         raise AssertionError("ledger must not be read on the hosted app")
 
     monkeypatch.setattr(advisor_view, "load_latest_advice", boom)
+    monkeypatch.setattr(advisor_view, "load_open_items", boom)
     advisor_view.render_advisor_from_environment()
     assert ("caption", "Private ledger not connected (owner-only)") in fake.calls
 
@@ -208,8 +209,119 @@ def test_owner_mode_secret_reads_ledger(
     monkeypatch.setattr(
         advisor_view,
         "render_advisor_section",
-        lambda items, explainers=None: seen.update(items=items),
+        lambda items, explainers=None, open_items=None: seen.update(
+            items=items, open_items=open_items
+        ),
     )
     advisor_view.render_advisor_from_environment()
     items = seen["items"]
     assert isinstance(items, list) and items[0]["key"] == "b"
+    open_items = seen["open_items"]
+    assert isinstance(open_items, list) and [r["key"] for r in open_items] == ["b"]
+
+
+# --- open items in the app (not only the latest as_of rows) ------------------
+
+
+def test_load_open_items_local_excludes_decided_and_expired_glide(
+    tmp_path: Path,
+) -> None:
+    from adapters.visualization.advisor_view import load_open_items
+
+    _write(
+        tmp_path,
+        [
+            _row(key="old-trim", as_of="2026-11-02"),
+            _row(key="decided", as_of="2026-11-02"),
+            _row(key="old-glide", kind="glide", as_of="2026-11-02"),
+            _row(key="new-glide", kind="glide", as_of="2026-12-07"),
+            _row(key="stop", kind="stop_adding", as_of="2026-12-07"),
+        ],
+    )
+    (tmp_path / "decisions.jsonl").write_text(
+        json.dumps({"key": "decided|decision", "advice_key": "decided"}) + "\n"
+    )
+    got = load_open_items(str(tmp_path), "2026-12")
+    assert got is not None
+    assert [r["key"] for r in got] == ["old-trim", "new-glide"]
+
+
+def test_load_open_items_remote_tolerates_missing_files() -> None:
+    import io
+    import urllib.error
+
+    from adapters.visualization.advisor_view import load_open_items
+
+    def fake(url: str, headers: dict[str, str]) -> str:
+        if url.endswith("/advice.jsonl"):
+            return json.dumps(_row(key="t")) + "\n"
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO())  # type: ignore[arg-type]
+
+    got = load_open_items(None, "2026-12", repo="o/r", token="tok", fetch=fake)
+    assert got is not None and [r["key"] for r in got] == ["t"]
+
+
+def test_load_open_items_unreachable_returns_none() -> None:
+    from adapters.visualization.advisor_view import load_open_items
+
+    def boom(url: str, headers: dict[str, str]) -> str:
+        raise OSError("down")
+
+    assert load_open_items(None, "2026-12", token="t", fetch=boom) is None
+    assert load_open_items(None, "2026-12") is None
+
+
+def test_open_item_rows_fields() -> None:
+    from adapters.visualization.advisor_view import open_item_rows
+
+    rows = open_item_rows([_row(key="k1", as_of="2026-11-02")])
+    assert rows == [
+        {
+            "Action": "Trim",
+            "Ticker": "AAPL",
+            "Account": "RRSP",
+            "Issued": "2026-11-02",
+            "Key": "k1",
+        }
+    ]
+
+
+class _FullSt(_St):
+    def dataframe(self, rows: list[dict[str, str]], **kw: object) -> None:
+        self.calls.append(
+            ("dataframe", ",".join(r.get("Key", r.get("Action", "")) for r in rows))
+        )
+
+    def write(self, text: str) -> None:
+        self.calls.append(("write", text))
+
+    def expander(self, title: str) -> "_FullSt":
+        self.calls.append(("expander", title))
+        return self
+
+    def __enter__(self) -> "_FullSt":
+        return self
+
+    def __exit__(self, *a: object) -> None:
+        return None
+
+
+def test_render_section_shows_open_items_even_without_new_advice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from adapters.visualization import advisor_view
+
+    fake = _FullSt()
+    monkeypatch.setattr(advisor_view, "st", fake)
+    advisor_view.render_advisor_section([], {}, [_row(key="k1")])
+    assert ("caption", "Open items (waiting for a decision)") in fake.calls
+    assert ("dataframe", "k1") in fake.calls
+
+    fake2 = _FullSt()
+    monkeypatch.setattr(advisor_view, "st", fake2)
+    ex = {"concentration": {"title": "Single-stock concentration", "sources": ["s"]}}
+    advisor_view.render_advisor_section([_row()], ex, None)
+    assert ("expander", "Single-stock concentration") in fake2.calls
+    assert not any(
+        c == ("caption", "Open items (waiting for a decision)") for c in fake2.calls
+    )

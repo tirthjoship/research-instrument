@@ -100,9 +100,55 @@ def test_blocked_tickers_month_logic(tmp_path: Path) -> None:
     )
     led.record_decision("a", "declined", None, "no", date(2026, 11, 11))
     led.record_decision("b", "accepted", 2.0, "", date(2026, 12, 2))
-    # AAA decided in Nov -> blocked only for Nov; BBB blocked in Dec; CCC open -> always.
-    assert led.blocked_tickers("2026-11") == frozenset({"AAA", "CCC"})
-    assert led.blocked_tickers("2026-12") == frozenset({"BBB", "CCC"})
+    # AAA decided in Nov -> blocked only for Nov; BBB blocked in Dec.
+    # An open route item (CCC) never blocks concentration advice.
+    assert led.blocked_tickers("2026-11") == frozenset({"AAA"})
+    assert led.blocked_tickers("2026-12") == frozenset({"BBB"})
+
+
+def test_open_trim_blocks_until_decided_glide_never_blocks_trims(
+    tmp_path: Path,
+) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    led.append(
+        "advice",
+        [
+            _advice("t", "trim", "AAA", "2026-10-05"),
+            _advice("g", "glide", "GGG", "2026-12-03"),
+        ],
+    )
+    assert led.blocked_tickers("2027-01") == frozenset({"AAA"})
+    assert "GGG" not in led.blocked_tickers("2026-12")
+    # The glide item still holds back review/glide re-advice in its own month.
+    assert led.review_blocked("2026-12") == frozenset({"AAA", "GGG"})
+    assert led.review_blocked("2027-01") == frozenset({"AAA"})
+
+
+def test_glide_drops_out_of_open_items_after_its_month(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    led.append(
+        "advice",
+        [
+            _advice("g", "glide", "GGG", "2026-11-20"),
+            _advice("t", "trim", "AAA", "2026-11-20"),
+        ],
+    )
+    assert {r["key"] for r in led.open_items("2026-11")} == {"g", "t"}
+    assert {r["key"] for r in led.open_items("2026-12")} == {"t"}
+    assert {r["key"] for r in led.open_items()} == {"g", "t"}
+
+
+def test_pending_trims_sums_open_trim_amounts(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    rows = [
+        {**_advice("t1", "trim", "AAA", "2026-12-01"), "amount_cad": 100.0},
+        {**_advice("t2", "trim", "AAA", "2026-12-01"), "amount_cad": 50.0},
+        {**_advice("t3", "trim", "BBB", "2026-12-01"), "amount_cad": 70.0},
+        {**_advice("r", "route", "VOO", "2026-12-01"), "amount_cad": 99.0},
+    ]
+    led.append("advice", rows)
+    led.record_decision("t3", "declined", None, "", date(2026, 12, 2))
+    assert led.pending_trims() == {"AAA": 150.0}
 
 
 def test_glide_queued(tmp_path: Path) -> None:

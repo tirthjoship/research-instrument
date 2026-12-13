@@ -48,6 +48,17 @@ class _CapLookup(Protocol):
 
 
 @dataclass(frozen=True)
+class OpenItem:
+    """An actionable item from an earlier run still waiting for a decision."""
+
+    key: str
+    kind: str
+    ticker: str | None
+    account_type: str | None
+    issued: str
+
+
+@dataclass(frozen=True)
 class AdviceReport:
     as_of: str
     holdings_date: str
@@ -58,6 +69,7 @@ class AdviceReport:
     tier_weights: dict[Tier, float]
     warnings: tuple[str, ...]
     targets: dict[Tier, float] = field(default_factory=lambda: dict(TIER_TARGETS))
+    open_items: tuple[OpenItem, ...] = ()
 
 
 def _sale_line(lines: list[BookLine], ticker: str) -> BookLine | None:
@@ -116,17 +128,37 @@ class AdviseUseCase:
         if not stale:
             self._close_changed(qty, as_of_s)
         month = as_of_s[:7]
+        open_before = tuple(
+            OpenItem(
+                key=str(r["key"]),
+                kind=str(r.get("kind")),
+                ticker=None if r.get("ticker") is None else str(r["ticker"]),
+                account_type=(
+                    None if r.get("account_type") is None else str(r["account_type"])
+                ),
+                issued=str(r.get("as_of", "")),
+            )
+            for r in self._ledger.open_items(month)
+        )
         blocked = self._ledger.blocked_tickers(month)
+        review_blocked = self._ledger.review_blocked(month)
         targets = self._ledger.effective_targets()
         items = [
-            *concentration_advice(lines, cash_cad, as_of_s, blocked, fractional),
-            *moonshot_limits(lines, cash_cad, as_of_s),
-            *review_alerts(lines, as_of_s, blocked),
-            *glide_queue(
+            *concentration_advice(
                 lines,
                 cash_cad,
                 as_of_s,
                 blocked,
+                fractional,
+                self._ledger.pending_trims(),
+            ),
+            *moonshot_limits(lines, cash_cad, as_of_s),
+            *review_alerts(lines, as_of_s, review_blocked),
+            *glide_queue(
+                lines,
+                cash_cad,
+                as_of_s,
+                review_blocked,
                 self._ledger.glide_queued(month),
                 core_target=targets[Tier.CORE],
             ),
@@ -153,6 +185,7 @@ class AdviseUseCase:
             tier_weights=weights,
             warnings=tuple(warnings),
             targets=targets,
+            open_items=open_before,
         )
         if not stale:
             self._write(report, lines, qty, cash_cad, as_of)

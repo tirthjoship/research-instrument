@@ -279,3 +279,26 @@ def test_advise_tier_table_shows_effective_targets(
     out = res.output  # type: ignore[attr-defined]
     assert "core       30.0%  target 40%" in out
     assert "dynamic    50.0%  target 40%" in out
+
+
+def test_advise_prints_open_items(
+    monkeypatch: pytest.MonkeyPatch, ledger_dir: Path, holdings: Path
+) -> None:
+    import dataclasses
+
+    from application.advise_use_case import OpenItem
+
+    rep = dataclasses.replace(
+        _report(False),
+        open_items=(
+            OpenItem("2026-12-06|trim|AAA|RRSP", "trim", "AAA", "RRSP", "2026-12-06"),
+        ),
+    )
+    monkeypatch.setattr(ac, "_advise_use_case", lambda ledger: _FakeUC(rep))
+    res = _advise(["--holdings", str(holdings), "--ledger", str(ledger_dir)])
+    assert res.exit_code == 0, res.output  # type: ignore[attr-defined]
+    out = res.output  # type: ignore[attr-defined]
+    assert "Open items" in out
+    line = next(ln for ln in out.splitlines() if "2026-12-06|trim|AAA|RRSP" in ln)
+    for part in ("trim", "AAA", "RRSP", "issued 2026-12-06"):
+        assert part in line

@@ -209,7 +209,10 @@ def concentration_advice(
     as_of: str,
     blocked: frozenset[str],
     fractional: bool = True,
+    pending: dict[str, float] | None = None,
 ) -> list[AdviceItem]:
+    """Stock and sector limits. `pending` is the CAD amount of open trims issued
+    earlier (ticker -> CAD); it comes off the sector weight like a same-run trim."""
     total = book_total_cad(lines, cash_cad)
     if total <= 0:
         return []
@@ -224,6 +227,7 @@ def concentration_advice(
         stock_mv[ln.ticker] = stock_mv.get(ln.ticker, 0.0) + ln.market_value_cad
         stock_sector[ln.ticker] = ln.sector
     trimmed: dict[str, float] = {}  # ticker -> CAD trimmed by stock rule
+    earlier = pending or {}
     for ticker in sorted(stock_mv):
         w = stock_mv[ticker] / total
         if w >= STOCK_SOFT - _EPS:
@@ -291,7 +295,11 @@ def concentration_advice(
             )
         after = (
             sector_mv[sec]
-            - sum(trimmed.get(t, 0.0) for t in stock_mv if stock_sector[t] == sec)
+            - sum(
+                trimmed.get(t, 0.0) + min(earlier.get(t, 0.0), stock_mv[t])
+                for t in stock_mv
+                if stock_sector[t] == sec
+            )
         ) / total
         if after <= SECTOR_HARD + _EPS:
             continue

@@ -278,3 +278,41 @@ def test_routing_uses_effective_targets(tmp_path: Path) -> None:
     routes = list(_routes(rep2).values())
     assert routes and all(r.ticker is None for r in routes)
     assert all("moonshot" in r.reason for r in routes)
+
+
+# --- open items and blocking -------------------------------------------------
+
+
+def test_undecided_glide_does_not_silence_concentration_trim(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    ledger.append(
+        "advice",
+        [
+            {
+                "key": "2026-11-02|glide|AAA.TO|None",
+                "as_of": "2026-11-02",
+                "kind": "glide",
+                "ticker": "AAA.TO",
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+    rep = uc.run(_book(), [], {}, AS_OF, AS_OF)
+    assert any(i.kind == "trim" and i.ticker == "AAA.TO" for i in rep.items)
+
+
+def test_report_lists_open_items_from_earlier_runs(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    uc.run(_book(), [], {}, AS_OF, AS_OF)
+    trim_key = next(r["key"] for r in ledger.read("advice") if r["kind"] == "trim")
+    later = AS_OF + timedelta(days=7)
+    rep = uc.run(_book(), [], {}, later, later)
+    by_key = {o.key: o for o in rep.open_items}
+    assert trim_key in by_key
+    o = by_key[trim_key]
+    assert (o.kind, o.ticker, o.account_type, o.issued) == (
+        "trim",
+        "AAA.TO",
+        "RRSP",
+        AS_OF.isoformat(),
+    )

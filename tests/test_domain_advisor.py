@@ -235,3 +235,23 @@ def test_trim_never_exceeds_holdings(rows, cash, fractional) -> None:
             used[k] = used.get(k, 0.0) + float(it.shares or 0)
     for k, v in used.items():
         assert v <= held[k] + 1e-9
+
+
+def test_sector_excess_net_of_pending_open_trims() -> None:
+    # Same book as test_sector_trim_skips_already_trimmed, but A was trimmed
+    # earlier this month (blocked, not yet executed): its open trim amount comes
+    # off the sector weight exactly as a same-run stock trim would.
+    lines = [
+        _line("A", "TFSA", 25, qty=25),
+        _line("B", "TFSA", 15, qty=15),
+    ] + _filler(60, 6)
+    pending = {"A": 0.05 * 100 / 3}
+    items = concentration_advice(lines, 0.0, AS_OF, frozenset({"A"}), True, pending)
+    trims = [i for i in items if i.kind == "trim"]
+    assert [t.ticker for t in trims] == ["B"]
+    after = 0.40 - 0.05 / 3
+    assert trims[0].amount_cad == pytest.approx((after - 0.35) * 100 / 3)
+    # Without the pending amount the sector trim would be larger.
+    plain = concentration_advice(lines, 0.0, AS_OF, frozenset({"A"}), True)
+    b = [i for i in plain if i.kind == "trim"]
+    assert b[0].amount_cad == pytest.approx((0.40 - 0.35) * 100 / 3)

@@ -129,6 +129,13 @@ def _print_report(report: AdviceReport, titles: dict[str, str]) -> None:
         click.echo("\nOther")
         for item in other:
             click.echo(f"  {_fmt_item(item, titles)}")
+    if report.open_items:
+        click.echo("\nOpen items (waiting for a decision)")
+        for o in report.open_items:
+            click.echo(
+                f"  {o.kind:6} {o.ticker or '-':8} {o.account_type or '-':15} "
+                f"issued {o.issued}  (key {o.key})"
+            )
     click.echo("\nTier weights vs targets")
     for tier, w in report.tier_weights.items():
         target = report.targets.get(tier, TIER_TARGETS[tier])
