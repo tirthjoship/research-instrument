@@ -594,6 +594,8 @@ def test_holdings_risk_cli_masked_summary(monkeypatch, tmp_path):
             str(out_file),
             "--log",
             str(log_file),
+            "--prune-list",
+            str(tmp_path / "delisted.json"),
         ],
     )
     assert result.exit_code == 0, result.output

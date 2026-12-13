@@ -755,6 +755,69 @@ def _render_dead_architecture_details() -> None:
             _render_shap_exhibit()
 
 
+_TRACK_RECORD_CAPTION = (
+    "Every daily screen is saved when it runs and scored later against an index fund "
+    "you could have bought instead. Months before 15 December 2026 are a backfill: "
+    "useful for learning, never counted toward any verdict. Rules are locked in ADR-068."
+)
+_TR_MARKETS = {
+    "us": "US (vs SPY)",
+    "ca": "Canada (vs XIU)",
+    "in": "India (vs NIFTYBEES)",
+}
+_TR_PHASES = {"backfill": "Backfill (learning only)", "forward": "Forward (counts)"}
+
+
+def _tr_pct(x: object) -> str:
+    return "n/a" if x is None else f"{float(str(x)) * 100:+.2f}%"
+
+
+def _track_record_rows(root: str = "data/track_record") -> list[dict[str, str]]:
+    from application.track_record_store import TrackRecordStore
+    from domain.track_record import summarize
+
+    store = TrackRecordStore(root)
+    months = store.read("monthly")
+    picks = store.read("pick_outcomes")
+    rows: list[dict[str, str]] = []
+    for market, label in _TR_MARKETS.items():
+        mm = [r for r in months if r["market"] == market]
+        pp = [r for r in picks if r["market"] == market]
+        for phase, phase_label in _TR_PHASES.items():
+            s = summarize(mm, pp, phase)
+            if s["n_months"] == 0 and s["n_picks_21"] == 0:
+                continue
+            hit = s["hit_rate_21"]
+            rows.append(
+                {
+                    "Market": label,
+                    "Period": phase_label,
+                    "Months": str(s["n_months"]),
+                    "Mean monthly excess": _tr_pct(s["mean_excess"]),
+                    "95% interval": f"[{_tr_pct(s['ci_low'])}, {_tr_pct(s['ci_high'])}]",
+                    "Pick hit rate (21 sessions)": (
+                        "n/a" if hit is None else f"{float(hit):.0%}"
+                    ),
+                }
+            )
+    return rows
+
+
+def _render_track_record(root: str = "data/track_record") -> None:
+    st.markdown(
+        '<div class="ri-sec" id="tr-record">Track record: every screen pick, scored later</div>',
+        unsafe_allow_html=True,
+    )
+    st.caption(_TRACK_RECORD_CAPTION)
+    rows = _track_record_rows(root)
+    if not rows:
+        st.info(
+            "No scored picks yet. The first scores appear 21 trading sessions after a screen."
+        )
+        return
+    st.table(rows)
+
+
 def render(
     report_path: str = "data/reports/insider_cluster_falsification_2024.json",
     log_path: str = "data/personal/discipline_log.jsonl",
@@ -774,6 +837,9 @@ def render(
     # PROTOTYPE — "Is this real work?": proof of actual infrastructure, right after
     # the lead so it answers "is this just a UI" before the failure list even starts.
     _render_under_the_hood()
+
+    st.divider()
+    _render_track_record()
 
     st.divider()
 

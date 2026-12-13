@@ -44,3 +44,35 @@ def test_load_missing_file_is_empty(tmp_path) -> None:
 def test_property_data_always_resets(prior: int) -> None:
     state = record_fetch_outcome({"T.TO": prior}, "T.TO", had_data=True)
     assert state["T.TO"] == 0
+
+
+from application.delisted import PROTECTED, apply_run_outcomes  # noqa: E402
+
+
+def test_protected_tickers_are_never_delisted() -> None:
+    state = {"SPY": 9, "USDCAD=X": 9}
+    assert "SPY" in PROTECTED
+    assert not is_delisted(state, "SPY")
+    assert not is_delisted(state, "USDCAD=X")
+
+
+def test_outage_leaves_state_unchanged() -> None:
+    outcomes = {f"T{i}.TO": False for i in range(6)}
+    new_state, outage = apply_run_outcomes({"T0.TO": 1}, outcomes)
+    assert outage is True
+    assert new_state == {"T0.TO": 1}
+
+
+def test_normal_run_updates_counters_and_drops_protected() -> None:
+    outcomes = {"A.TO": True, "B.TO": False, "C.TO": True, "D.TO": True, "SPY": True}
+    new_state, outage = apply_run_outcomes({"A.TO": 2, "SPY": 3}, outcomes)
+    assert outage is False
+    assert new_state["A.TO"] == 0
+    assert new_state["B.TO"] == 1
+    assert "SPY" not in new_state
+
+
+def test_small_runs_never_count_as_outage() -> None:
+    new_state, outage = apply_run_outcomes({}, {"ONLY.TO": False})
+    assert outage is False
+    assert new_state == {"ONLY.TO": 1}
