@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from datetime import date
 from typing import Any
@@ -22,8 +23,14 @@ ADVISOR_FILES: tuple[str, ...] = (
     "tier_membership",
     "tier_reviews",
 )
+DEFAULT_LEDGER = "../research-instrument-ledger"
 _ACTIONABLE = ("trim", "route", "glide")
 _ACTIONS = ("accepted", "modified", "declined")
+
+
+def resolve_ledger_root() -> str:
+    """Private ledger root: env RI_PRIVATE_LEDGER, else the sibling-repo default."""
+    return os.environ.get("RI_PRIVATE_LEDGER", DEFAULT_LEDGER)
 
 
 class AdvisorLedger:

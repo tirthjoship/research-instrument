@@ -15,14 +15,18 @@ from application.advisor_inputs import (
     load_tier_overrides,
     newest_holdings_file,
 )
-from application.advisor_ledger import AdvisorLedger
+from application.advisor_ledger import (
+    DEFAULT_LEDGER,
+    AdvisorLedger,
+    resolve_ledger_root,
+)
 from application.advisor_review import run_quarterly_review, score_decisions_report
 from application.holdings_reader import read_holdings
 from domain.advisor import TIER_TARGETS, AdviceItem
 
 from ._cli_group import cli
 
-_DEFAULT_LEDGER = "../research-instrument-ledger"
+_DEFAULT_LEDGER = DEFAULT_LEDGER
 _PRICE_START = datetime(2018, 1, 1)
 _SECTIONS = (
     ("trim", "Trims"),
@@ -42,7 +46,7 @@ def _ledger_option(f: Callable[..., None]) -> Callable[..., None]:
     return click.option(
         "--ledger",
         "ledger_path",
-        default=lambda: os.environ.get("RI_PRIVATE_LEDGER", _DEFAULT_LEDGER),
+        default=resolve_ledger_root,
         show_default=f"env RI_PRIVATE_LEDGER, else {_DEFAULT_LEDGER}",
         help="Private ledger repo root",
     )(f)

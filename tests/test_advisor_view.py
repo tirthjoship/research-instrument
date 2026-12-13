@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from adapters.visualization.advisor_view import (
+    advisor_rows,
+    load_latest_advice,
+    summary_line,
+)
+
+
+def _row(**kw: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "key": "k",
+        "as_of": "2026-12-07",
+        "kind": "trim",
+        "ticker": "AAPL",
+        "sector": "Tech",
+        "account_type": "RRSP",
+        "currency": "USD",
+        "shares": 3.5,
+        "amount_cad": 1234.5,
+        "reason": "over hard limit",
+        "explainer": "concentration",
+        "warnings": [],
+        "rules_version": "advisor-v1",
+    }
+    base.update(kw)
+    return base
+
+
+def _write(root: Path, rows: list[dict[str, object]]) -> None:
+    (root / "advice.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+
+def test_local_file_latest_as_of_only(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        [_row(key="a", as_of="2026-11-30"), _row(key="b"), _row(key="c", ticker="X")],
+    )
+    got = load_latest_advice(str(tmp_path))
+    assert got is not None
+    assert [r["key"] for r in got] == ["b", "c"]
+
+
+def test_missing_everything_returns_none(tmp_path: Path) -> None:
+    assert load_latest_advice(str(tmp_path / "nope"), token=None) is None
+    assert load_latest_advice(None, token=None) is None
+
+
+def test_http_fetch_injected() -> None:
+    calls: list[tuple[str, dict[str, str]]] = []
+
+    def fake(url: str, headers: dict[str, str]) -> str:
+        calls.append((url, headers))
+        return json.dumps(_row(key="h")) + "\n"
+
+    got = load_latest_advice(None, repo="o/r", token="tok", fetch=fake)
+    assert got is not None and got[0]["key"] == "h"
+    url, headers = calls[0]
+    assert url == "https://api.github.com/repos/o/r/contents/advice.jsonl"
+    assert headers["Authorization"] == "Bearer tok"
+    assert headers["Accept"] == "application/vnd.github.raw+json"
+
+
+def test_http_fallback_when_local_missing(tmp_path: Path) -> None:
+    got = load_latest_advice(
+        str(tmp_path / "nope"), token="t", fetch=lambda u, h: json.dumps(_row()) + "\n"
+    )
+    assert got is not None and len(got) == 1
+
+
+def test_fetch_error_returns_none() -> None:
+    def boom(url: str, headers: dict[str, str]) -> str:
+        raise OSError("down")
+
+    assert load_latest_advice(None, token="t", fetch=boom) is None
+
+
+def test_empty_file_returns_empty_list(tmp_path: Path) -> None:
+    (tmp_path / "advice.jsonl").write_text("")
+    assert load_latest_advice(str(tmp_path)) == []
+
+
+def test_advisor_rows_order_and_fields() -> None:
+    items = [
+        _row(kind="review", ticker="R", shares=None, amount_cad=None),
+        _row(kind="stop_adding", ticker="S"),
+        _row(kind="route", ticker="VOO", explainer="routing"),
+        _row(kind="trim"),
+    ]
+    ex = {"concentration": {"title": "Single-stock concentration"}}
+    rows = advisor_rows(items, ex)
+    assert [r["Action"] for r in rows] == ["Trim", "Route", "Stop adding", "Review"]
+    first = rows[0]
+    assert set(first) == {
+        "Action",
+        "Ticker",
+        "Account",
+        "Shares",
+        "CAD",
+        "Why",
+        "Learn",
+    }
+    assert first["Shares"] == "3.5"
+    assert first["CAD"] == "1,234"
+    assert first["Learn"] == "Single-stock concentration"
+    assert rows[1]["Learn"] == "routing"
+    assert rows[3]["Shares"] == "" and rows[3]["CAD"] == ""
+
+
+def test_summary_line_counts() -> None:
+    line = summary_line([_row(), _row(), _row(kind="route")])
+    assert "2 trim" in line and "1 route" in line

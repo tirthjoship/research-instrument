@@ -1,0 +1,157 @@
+"""Advisor section for the weekly brief tab: reads the private ledger's advice.
+
+Data stays in memory only; nothing is written to disk on the host.
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.request
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import streamlit as st
+
+from application.advise_use_case import load_explainers
+from application.advisor_ledger import resolve_ledger_root
+
+_KIND_ORDER = ("trim", "route", "glide", "stop_adding", "review")
+_KIND_LABELS = {
+    "trim": "Trim",
+    "route": "Route",
+    "glide": "Glide",
+    "stop_adding": "Stop adding",
+    "review": "Review",
+}
+FetchFn = Callable[[str, dict[str, str]], str]
+
+
+def _http_fetch(url: str, headers: dict[str, str]) -> str:
+    req = urllib.request.Request(url, headers=headers)  # noqa: S310 - fixed https URL
+    with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310
+        return str(resp.read().decode("utf-8"))
+
+
+def _latest(text: str) -> list[dict[str, Any]]:
+    rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+    if not rows:
+        return []
+    latest = max(str(r.get("as_of", "")) for r in rows)
+    return [r for r in rows if str(r.get("as_of", "")) == latest]
+
+
+def load_latest_advice(
+    local_root: str | None,
+    repo: str = "tirthjoship/research-instrument-ledger",
+    token: str | None = None,
+    fetch: FetchFn = _http_fetch,
+) -> list[dict[str, Any]] | None:
+    """Latest as_of's advice rows, or None when the ledger is unreachable."""
+    try:
+        if local_root is not None:
+            path = Path(local_root) / "advice.jsonl"
+            if path.is_file():
+                return _latest(path.read_text())
+        if token:
+            url = f"https://api.github.com/repos/{repo}/contents/advice.jsonl"
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github.raw+json",
+            }
+            return _latest(fetch(url, headers))
+    except Exception:  # noqa: BLE001 - never raise into the tab
+        return None
+    return None
+
+
+def _fmt_shares(v: Any) -> str:
+    return "" if v is None else f"{v:g}"
+
+
+def _fmt_cad(v: Any) -> str:
+    return "" if v is None else f"{v:,.0f}"
+
+
+def advisor_rows(
+    items: list[dict[str, Any]], explainers: dict[str, Any]
+) -> list[dict[str, str]]:
+    order = {k: i for i, k in enumerate(_KIND_ORDER)}
+    ranked = sorted(items, key=lambda r: order.get(str(r.get("kind")), len(order)))
+    out: list[dict[str, str]] = []
+    for r in ranked:
+        key = str(r.get("explainer") or "")
+        title = str(explainers.get(key, {}).get("title") or key)
+        kind = str(r.get("kind", ""))
+        out.append(
+            {
+                "Action": _KIND_LABELS.get(kind, kind),
+                "Ticker": str(r.get("ticker") or ""),
+                "Account": str(r.get("account_type") or ""),
+                "Shares": _fmt_shares(r.get("shares")),
+                "CAD": _fmt_cad(r.get("amount_cad")),
+                "Why": str(r.get("reason") or ""),
+                "Learn": title,
+            }
+        )
+    return out
+
+
+def summary_line(items: list[dict[str, Any]]) -> str:
+    counts = Counter(str(r.get("kind")) for r in items)
+    parts = [f"{counts[k]} {k.replace('_', ' ')}" for k in _KIND_ORDER if counts[k]]
+    return "This week: " + (", ".join(parts) if parts else "no advice items")
+
+
+def _secret_token() -> str | None:
+    try:
+        value = st.secrets.get("PRIVATE_LEDGER_TOKEN")
+    except Exception:  # noqa: BLE001 - no secrets.toml locally
+        return None
+    return str(value) if value else None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _cached_advice(
+    local_root: str | None, token: str | None
+) -> list[dict[str, Any]] | None:
+    return load_latest_advice(local_root, token=token)
+
+
+def render_advisor_section(
+    items: list[dict[str, Any]] | None,
+    explainers: dict[str, Any] | None = None,
+) -> None:
+    st.subheader("Advisor")
+    if items is None:
+        st.caption("Private ledger not connected")
+        return
+    st.caption(summary_line(items))
+    if not items:
+        return
+    ex = explainers or {}
+    st.dataframe(advisor_rows(items, ex), hide_index=True, use_container_width=True)
+    used = list(dict.fromkeys(str(r.get("explainer")) for r in items))
+    for key in used:
+        info = ex.get(key)
+        if not info:
+            continue
+        with st.expander(str(info.get("title", key))):
+            st.write(str(info.get("what", "")))
+            st.caption(str(info.get("evidence", "")))
+            for src in info.get("sources", []) or []:
+                st.caption(str(src))
+            st.write(str(info.get("typical_action", "")))
+
+
+def render_advisor_from_environment() -> None:
+    """Resolve the ledger (local first, else hosted token) and render."""
+    root = resolve_ledger_root()
+    local = root if (Path(root) / "advice.jsonl").is_file() else None
+    items = _cached_advice(local, _secret_token())
+    try:
+        explainers = load_explainers()
+    except Exception:  # noqa: BLE001 - explainers are optional decoration
+        explainers = {}
+    render_advisor_section(items, explainers)
