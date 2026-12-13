@@ -1,8 +1,7 @@
-"""Quarterly tier review and counterfactual decision scoring.
+"""Quarterly tier review and counterfactual decision scoring (ADR-069).
 
-Spec: docs/superpowers/specs/2026-12-13-position-advisor-core-design.md
-sections 2.6 and 2.7. Returns are in CAD; the core benchmark for a sale is the
-core ETF the proceeds would have been routed to (VOO for USD, VFV.TO for CAD).
+Returns are in CAD; the core benchmark for a sale is the core ETF the proceeds
+would have been routed to (VOO for USD, VFV.TO for CAD).
 """
 
 from __future__ import annotations

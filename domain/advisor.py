@@ -528,11 +528,7 @@ def glide_queue(
     items: list[AdviceItem] = []
     for ticker in sorted(cands, key=rank)[:2]:
         first = cands[ticker][0]
-        verdict = (
-            "TRIM"
-            if any(ln.risk_verdict == "TRIM" for ln in cands[ticker])
-            else "REVIEW"
-        )
+        verdict = "/".join(sorted({ln.risk_verdict for ln in cands[ticker]}))
         items.append(
             AdviceItem(
                 key=make_key(as_of, "glide", ticker, None),
@@ -554,6 +550,12 @@ def glide_queue(
             )
         )
     return items
+
+
+_VERDICT_LABELS: dict[str, str] = {
+    "REDUCE": "broken trend (REDUCE)",
+    "TRIM": "sell-side risk flag (TRIM)",
+}
 
 
 def review_alerts(
@@ -583,7 +585,14 @@ def review_alerts(
                 currency=None,
                 shares=None,
                 amount_cad=sum(ln.market_value_cad for ln in group),
-                reason=f"{ticker} risk verdict is {"/".join(sorted({ln.risk_verdict for ln in group}))} ({explainer}); review the position.",
+                reason=(
+                    f"{ticker} has a "
+                    + " and a ".join(
+                        _VERDICT_LABELS[v]
+                        for v in sorted({ln.risk_verdict for ln in group})
+                    )
+                    + "; review the position."
+                ),
                 explainer=explainer,
                 warnings=(),
                 rules_version=RULES_VERSION,

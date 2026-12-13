@@ -325,3 +325,14 @@ def test_trim_in_currency_without_core_etf_warns_not_crash(tmp_path: Path) -> No
     assert any(i.kind == "trim" and i.ticker == "BIG.NS" for i in rep.items)
     assert "no_core_etf:INR" in rep.warnings
     assert not any(i.kind == "route" and i.currency == "INR" for i in rep.items)
+
+
+def test_only_concentration_cards_speak_of_trimming() -> None:
+    ex = load_explainers()
+    assert ex["risk_trim"]["title"] == "Sell-side risk flag"
+    assert "TRIM, REDUCE or REVIEW" in str(ex["glide"]["evidence"])
+    for key, entry in ex.items():
+        if key in ("concentration", "sector_concentration"):
+            continue
+        action = str(entry["typical_action"]).lower()
+        assert "trim" not in action, key

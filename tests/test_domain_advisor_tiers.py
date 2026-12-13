@@ -271,3 +271,18 @@ def test_route_withholding_case_insensitive_and_no_core_etf() -> None:
     # A non-core destination needs no ETF, so the item is still produced.
     it = _route({Tier.CORE: 0.3, Tier.DYNAMIC: 0.0, Tier.MOONSHOT: 0.2}, "INR")
     assert it is not None and it.ticker is None
+
+
+def test_review_and_glide_reasons_use_plain_labels() -> None:
+    lines = [
+        _l("T", 10, verdict="TRIM"),
+        _l("X", 10, verdict="REDUCE"),
+    ]
+    reasons = {i.ticker: i.reason for i in review_alerts(lines, AS_OF, frozenset())}
+    assert "sell-side risk flag (TRIM)" in reasons["T"]
+    assert "broken trend (REDUCE)" in reasons["X"]
+    for r in reasons.values():
+        assert "risk_trim" not in r and "trend_break" not in r
+        assert "trim" not in r.replace("(TRIM)", "")
+    glide = _glide([_l("G", 10, verdict="REDUCE", rs=-1.0)])
+    assert "(REDUCE)" in glide[0].reason and "(REVIEW)" not in glide[0].reason

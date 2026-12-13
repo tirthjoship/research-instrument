@@ -1,7 +1,4 @@
-"""Quarterly tier review and decision scoring (pure, stdlib only).
-
-Spec: docs/superpowers/specs/2026-12-13-position-advisor-core-design.md section 2.7.
-"""
+"""Quarterly tier review and decision scoring (ADR-069; pure, stdlib only)."""
 
 from __future__ import annotations
 
