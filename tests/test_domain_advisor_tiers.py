@@ -261,3 +261,13 @@ def test_glide_uses_given_core_target() -> None:
     assert glide_queue(lines, 0.0, AS_OF, frozenset(), False, core_target=0.2) == []
     got = glide_queue(lines, 0.0, AS_OF, frozenset(), False, core_target=0.5)
     assert [i.ticker for i in got] == ["A"]
+
+
+def test_route_withholding_case_insensitive_and_no_core_etf() -> None:
+    w = {Tier.CORE: 0.0, Tier.DYNAMIC: 0.5, Tier.MOONSHOT: 0.2}
+    assert "us_dividend_withholding_15pct" in _route(w, "USD", "tfsa").warnings
+    # No core ETF for this currency: no route item rather than a crash.
+    assert _route(w, "INR", "RRSP") is None
+    # A non-core destination needs no ETF, so the item is still produced.
+    it = _route({Tier.CORE: 0.3, Tier.DYNAMIC: 0.0, Tier.MOONSHOT: 0.2}, "INR")
+    assert it is not None and it.ticker is None

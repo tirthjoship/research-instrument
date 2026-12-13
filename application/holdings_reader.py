@@ -9,6 +9,8 @@ import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from domain.ticker_currency import currency_of
+
 if TYPE_CHECKING:
     from domain.models import Holding as DomainHolding
 
@@ -187,14 +189,19 @@ def read_holdings(path: str) -> list[Holding]:
                 cost = float(_get(row, "book value (cad)").replace(",", "") or 0)
             except ValueError:
                 cost = 0.0
+            ticker = _to_yf(sym, _get(row, "exchange"))
             out.append(
                 Holding(
-                    ticker=_to_yf(sym, _get(row, "exchange")),
+                    ticker=ticker,
                     shares=shares,
                     cost_basis=cost,
                     account_type=_get(row, "account type")
                     or _get(row, "account classification"),
-                    currency=(_get(row, "market price currency") or "CAD").upper(),
+                    # No currency column: infer from the ticker suffix, never
+                    # assume CAD (a USD stock would route to a CAD fund).
+                    currency=(
+                        _get(row, "market price currency") or currency_of(ticker)
+                    ).upper(),
                     security_type=(_get(row, "security type") or "EQUITY").upper(),
                 )
             )

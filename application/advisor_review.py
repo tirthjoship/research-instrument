@@ -20,26 +20,15 @@ from application.holdings_risk import PriceProvider
 from domain.advisor import CORE_BUY, RULES_VERSION, Tier
 from domain.advisor_review import HORIZONS, decision_excess, quarter_key, review_tiers
 from domain.bootstrap import moving_block_bootstrap
+from domain.ticker_currency import currency_of
 
 FX_TICKER = "USDCAD=X"
 BENCHMARK = "VOO"
-_CAD_SUFFIXES = (".TO", ".V", ".NE", ".CN")
-_INR_SUFFIXES = (".NS", ".BO")
 _QUARTER = re.compile(r"^(\d{4})Q([1-4])$")
 _ENGINE_KINDS = frozenset({"trim", "glide"})
 _SOLD_ACTIONS = frozenset({"accepted", "modified"})
 
 ToCad = Callable[[str, datetime], float]
-
-
-def currency_of(ticker: str) -> str:
-    """USD unless the ticker carries a Canadian (CAD) or Indian (INR) suffix."""
-    upper = ticker.upper()
-    if upper.endswith(_CAD_SUFFIXES):
-        return "CAD"
-    if upper.endswith(_INR_SUFFIXES):
-        return "INR"
-    return "USD"
 
 
 class _Series:

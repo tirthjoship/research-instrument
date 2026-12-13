@@ -15,6 +15,7 @@ TRIM_FRACTION = 1 / 3
 MOONSHOT_MAX = 0.20
 MOONSHOT_NAME_MAX = 0.03
 ACCOUNT_ORDER: tuple[str, ...] = ("RRSP", "TFSA", "FHSA", "Non-registered")
+REGISTERED_ACCOUNTS: frozenset[str] = frozenset({"rrsp", "tfsa", "fhsa"})
 CORE_BUY: dict[str, str] = {"USD": "VOO", "CAD": "VFV.TO"}
 CORE_ETFS: frozenset[str] = frozenset(
     {
@@ -131,12 +132,19 @@ def sector_weights(lines: list[BookLine], cash_cad: float) -> dict[str, float]:
     return out
 
 
+_ACCOUNT_RANK = {name.lower(): i for i, name in enumerate(ACCOUNT_ORDER)}
+
+
 def account_rank(account_type: str) -> int:
-    """Trim order of an account label (lower sells first)."""
-    try:
-        return ACCOUNT_ORDER.index(account_type)
-    except ValueError:
-        return len(ACCOUNT_ORDER)
+    """Trim order of an account label, case-insensitive (lower sells first).
+
+    Labels outside ACCOUNT_ORDER are treated as other taxable accounts and sort last.
+    """
+    return _ACCOUNT_RANK.get(account_type.strip().lower(), len(ACCOUNT_ORDER))
+
+
+def is_registered(account_type: str) -> bool:
+    return account_type.strip().lower() in REGISTERED_ACCOUNTS
 
 
 def _floor4(x: float) -> float:
@@ -182,7 +190,9 @@ def _split_trim(
             amount = shares * pps
         if shares <= 0:
             continue
-        warnings = ("superficial_loss_check",) if acct == "Non-registered" else ()
+        # Any account that is not RRSP/TFSA/FHSA is taxable: a loss sale there
+        # can trip the 30-day superficial loss rule.
+        warnings = () if is_registered(acct) else ("superficial_loss_check",)
         items.append(
             AdviceItem(
                 key=make_key(as_of, "trim", ticker, acct),
@@ -384,15 +394,21 @@ def route_proceeds(
     targets: dict[Tier, float],
     as_of: str,
     source_key: str,
-) -> AdviceItem:
-    """Send proceeds to the tier furthest below target (ties: core, dynamic, moonshot)."""
+) -> AdviceItem | None:
+    """Send proceeds to the tier furthest below target (ties: core, dynamic, moonshot).
+
+    Returns None when the destination is Core and the currency has no core ETF
+    (routing never converts currency); the caller reports it.
+    """
     tier = max(_TIER_ORDER, key=lambda t: targets[t] - weights.get(t, 0.0))
     gap = targets[tier] - weights.get(tier, 0.0)
     warnings: tuple[str, ...] = ()
     ticker: str | None = None
     if tier is Tier.CORE:
+        if currency not in CORE_BUY:
+            return None
         ticker = CORE_BUY[currency]
-        if currency == "USD" and account_type in ("TFSA", "FHSA"):
+        if currency == "USD" and account_type.strip().lower() in ("tfsa", "fhsa"):
             warnings = ("us_dividend_withholding_15pct",)
     return AdviceItem(
         key=f"{as_of}|route|{source_key}",

@@ -255,3 +255,41 @@ def test_sector_excess_net_of_pending_open_trims() -> None:
     plain = concentration_advice(lines, 0.0, AS_OF, frozenset({"A"}), True)
     b = [i for i in plain if i.kind == "trim"]
     assert b[0].amount_cad == pytest.approx((0.40 - 0.35) * 100 / 3)
+
+
+# --- account labels: case-insensitive order, taxable warning -----------------
+
+
+def test_account_rank_case_insensitive_unknown_last() -> None:
+    from domain.advisor import account_rank
+
+    assert account_rank("rrsp") == account_rank("RRSP") == 0
+    assert account_rank("Tfsa") == 1
+    assert account_rank("fhsa") == 2
+    assert account_rank("NON-REGISTERED") == 3
+    assert account_rank("Margin") == account_rank("Cash") == 4
+
+
+def test_superficial_loss_warning_on_any_taxable_account() -> None:
+    lines = [
+        _line("A", "Margin", 20, qty=20),
+        _line("A", "tfsa", 20, qty=20),
+        _line("A", "Non-Registered", 20, qty=20),
+    ] + _filler(40, 4)
+    # A is 60%: trim (0.60 - 0.20) * 100 / 3 = 13.33 -> all from tfsa first.
+    trims = [i for i in _advise(lines) if i.kind == "trim"]
+    assert [t.account_type for t in trims] == ["tfsa"]
+    assert trims[0].warnings == ()
+
+    big = [
+        _line("B", "Margin", 30, qty=30),
+        _line("B", "non-registered", 30, qty=30),
+    ] + _filler(10, 1)
+    # B is 6/7 of the book: trim spans non-registered first, then Margin.
+    trims = [i for i in _advise(big) if i.kind == "trim"]
+    assert [t.account_type for t in trims] == ["non-registered"]
+    assert trims[0].warnings == ("superficial_loss_check",)
+    only_margin = [_line("C", "Margin", 90, qty=90)] + _filler(10, 1)
+    t = [i for i in _advise(only_margin) if i.kind == "trim"]
+    assert t and t[0].account_type == "Margin"
+    assert t[0].warnings == ("superficial_loss_check",)

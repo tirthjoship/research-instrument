@@ -316,3 +316,12 @@ def test_report_lists_open_items_from_earlier_runs(tmp_path: Path) -> None:
         "RRSP",
         AS_OF.isoformat(),
     )
+
+
+def test_trim_in_currency_without_core_etf_warns_not_crash(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    book = _book() + [Holding("BIG.NS", 1000.0, 100.0, "RRSP", currency="INR")]
+    rep = uc.run(book, [], {}, AS_OF, AS_OF)
+    assert any(i.kind == "trim" and i.ticker == "BIG.NS" for i in rep.items)
+    assert "no_core_etf:INR" in rep.warnings
+    assert not any(i.kind == "route" and i.currency == "INR" for i in rep.items)

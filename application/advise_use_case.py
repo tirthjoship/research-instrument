@@ -166,11 +166,14 @@ class AdviseUseCase:
         weights = tier_weights(lines, cash_cad)
         sources = self._route_sources(items, lines, cash_cad_by, warnings)
         for amount, currency, account, subject in sources:
-            items.append(
-                route_proceeds(
-                    amount, currency, account, weights, targets, as_of_s, subject
-                )
+            route = route_proceeds(
+                amount, currency, account, weights, targets, as_of_s, subject
             )
+            if route is None:
+                if f"no_core_etf:{currency}" not in warnings:
+                    warnings.append(f"no_core_etf:{currency}")
+                continue
+            items.append(route)
         if stale:
             warnings.append("stale_holdings")
             items = [i for i in items if i.kind not in _ACTIONABLE_KINDS]
