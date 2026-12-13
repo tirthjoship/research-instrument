@@ -6,6 +6,7 @@ Data stays in memory only; nothing is written to disk on the host.
 from __future__ import annotations
 
 import json
+import logging
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
@@ -26,12 +27,19 @@ _KIND_LABELS = {
     "review": "Review",
 }
 FetchFn = Callable[[str, dict[str, str]], str]
+_log = logging.getLogger(__name__)
 
 
 def _http_fetch(url: str, headers: dict[str, str]) -> str:
     req = urllib.request.Request(url, headers=headers)  # noqa: S310 - fixed https URL
     with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310
         return str(resp.read().decode("utf-8"))
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _cached_fetch(url: str, headers: dict[str, str]) -> str:
+    """Remote read cached for an hour; raises on failure so errors are never cached."""
+    return _http_fetch(url, headers)
 
 
 def _latest(text: str) -> list[dict[str, Any]]:
@@ -46,7 +54,7 @@ def load_latest_advice(
     local_root: str | None,
     repo: str = "tirthjoship/research-instrument-ledger",
     token: str | None = None,
-    fetch: FetchFn = _http_fetch,
+    fetch: FetchFn = _cached_fetch,
 ) -> list[dict[str, Any]] | None:
     """Latest as_of's advice rows, or None when the ledger is unreachable."""
     try:
@@ -61,7 +69,14 @@ def load_latest_advice(
                 "Accept": "application/vnd.github.raw+json",
             }
             return _latest(fetch(url, headers))
-    except Exception:  # noqa: BLE001 - never raise into the tab
+    except ValueError as exc:  # json.JSONDecodeError subclasses ValueError
+        _log.warning(
+            "advisor ledger malformed (%s); treating as not connected",
+            type(exc).__name__,
+        )
+        return None
+    except Exception as exc:  # noqa: BLE001 - never raise into the tab
+        _log.warning("advisor ledger fetch failed (%s)", type(exc).__name__)
         return None
     return None
 
@@ -112,13 +127,6 @@ def _secret_token() -> str | None:
     return str(value) if value else None
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def _cached_advice(
-    local_root: str | None, token: str | None
-) -> list[dict[str, Any]] | None:
-    return load_latest_advice(local_root, token=token)
-
-
 def render_advisor_section(
     items: list[dict[str, Any]] | None,
     explainers: dict[str, Any] | None = None,
@@ -149,7 +157,7 @@ def render_advisor_from_environment() -> None:
     """Resolve the ledger (local first, else hosted token) and render."""
     root = resolve_ledger_root()
     local = root if (Path(root) / "advice.jsonl").is_file() else None
-    items = _cached_advice(local, _secret_token())
+    items = load_latest_advice(local, token=_secret_token())
     try:
         explainers = load_explainers()
     except Exception:  # noqa: BLE001 - explainers are optional decoration

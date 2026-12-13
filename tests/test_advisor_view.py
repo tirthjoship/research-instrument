@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
+
+import pytest
 
 from adapters.visualization.advisor_view import (
     advisor_rows,
@@ -113,3 +116,37 @@ def test_advisor_rows_order_and_fields() -> None:
 def test_summary_line_counts() -> None:
     line = summary_line([_row(), _row(), _row(kind="route")])
     assert "2 trim" in line and "1 route" in line
+
+
+def test_malformed_line_returns_none_and_warns(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    (tmp_path / "advice.jsonl").write_text('{"as_of": "2026-12-07", SECRET\n')
+    with caplog.at_level(logging.WARNING):
+        assert load_latest_advice(str(tmp_path)) is None
+    assert "malformed" in caplog.text
+    assert "SECRET" not in caplog.text
+
+
+def test_failed_remote_fetch_is_not_cached(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from adapters.visualization import advisor_view
+
+    advisor_view._cached_fetch.clear()
+    state = {"fail": True}
+
+    def flaky(url: str, headers: dict[str, str]) -> str:
+        if state["fail"]:
+            raise OSError("503")
+        return json.dumps(_row(key="ok")) + "\n"
+
+    monkeypatch.setattr(advisor_view, "_http_fetch", flaky)
+    with caplog.at_level(logging.WARNING):
+        assert load_latest_advice(None, token="tok") is None
+    assert "fetch failed" in caplog.text
+    assert "Bearer" not in caplog.text
+    state["fail"] = False
+    got = load_latest_advice(None, token="tok")
+    assert got is not None and got[0]["key"] == "ok"
+    advisor_view._cached_fetch.clear()
