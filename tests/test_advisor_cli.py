@@ -371,3 +371,31 @@ def test_void_records_reason_and_requires_one(ledger_dir: Path) -> None:
         cli, ["advise-void", "k1", "--reason", "bug", "--ledger", str(ledger_dir)]
     )
     assert again.exit_code != 0 and "already decided or closed" in again.output
+
+
+def test_void_trim_reports_cascaded_route(ledger_dir: Path) -> None:
+    AdvisorLedger(str(ledger_dir)).append(
+        "advice",
+        [
+            {
+                "key": "d|trim|A|T",
+                "kind": "trim",
+                "ticker": "A",
+                "as_of": "2026-12-13",
+                "rules_version": "advisor-v1",
+            },
+            {
+                "key": "d|route|d|trim|A|T",
+                "kind": "route",
+                "ticker": "VOO",
+                "as_of": "2026-12-13",
+                "rules_version": "advisor-v1",
+            },
+        ],
+    )
+    res = CliRunner().invoke(
+        cli,
+        ["advise-void", "d|trim|A|T", "--reason", "bug", "--ledger", str(ledger_dir)],
+    )
+    assert res.exit_code == 0, res.output
+    assert res.output.splitlines() == ["Voided d|trim|A|T", "Voided d|route|d|trim|A|T"]

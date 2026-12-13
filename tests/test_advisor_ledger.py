@@ -357,3 +357,28 @@ def test_void_closes_unblocks_and_refuses_decisions(tmp_path: Path) -> None:
         led.void("nope", "x", date(2026, 12, 14))
     with pytest.raises(ValueError, match="reason"):
         led.void("s1", "  ", date(2026, 12, 14))
+
+
+def test_void_trim_also_voids_its_open_route(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    trim = _sector_trim("2026-12-13|trim|AAA|TFSA", "AAA", "Tech", "2026-12-13")
+    route = _advice(
+        "2026-12-13|route|2026-12-13|trim|AAA|TFSA", "route", "VOO", "2026-12-13"
+    )
+    led.append("advice", [trim, route])
+    rows = led.void(trim["key"], "bug", date(2026, 12, 13))
+    assert [r["advice_key"] for r in rows] == [trim["key"], route["key"]]
+    assert led.voided_keys() == {trim["key"], route["key"]}
+    assert led.open_items() == []
+
+
+def test_voided_glide_and_route_do_not_count(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    glide = _advice("2026-12-13|glide|AAA|None", "glide", "AAA", "2026-12-13")
+    route = _advice("2026-12-13|route|glide:x", "route", "VOO", "2026-12-13")
+    led.append("advice", [glide, route])
+    assert led.glide_queued("2026-12") and "glide:x" in led.routed_subjects()
+    led.void(glide["key"], "bug", date(2026, 12, 13))
+    led.void(route["key"], "bug", date(2026, 12, 13))
+    assert not led.glide_queued("2026-12")
+    assert "glide:x" not in led.routed_subjects()

@@ -231,10 +231,11 @@ def advise_void(advice_key: str, reason: str, ledger_path: str, push: bool) -> N
     """Void an advice item issued in error (kept in the ledger, never scored)."""
     ledger = _open_ledger(ledger_path)
     try:
-        ledger.void(advice_key, reason, date.today())
+        rows = ledger.void(advice_key, reason, date.today())
     except ValueError as e:
         raise click.ClickException(str(e)) from None
-    click.echo(f"Voided {advice_key}")
+    for row in rows:
+        click.echo(f"Voided {row['advice_key']}")
     if push:
         ledger.push(f"void {advice_key}")
 

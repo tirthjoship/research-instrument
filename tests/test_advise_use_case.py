@@ -426,3 +426,23 @@ def test_rerun_in_same_month_issues_no_second_sector_trim(tmp_path: Path) -> Non
     later = AS_OF + timedelta(days=7)
     again = uc.run(book, [], {}, later, later).items
     assert [i for i in again if i.kind == "trim"] == []
+
+
+def test_rerun_reissuing_a_voided_key_warns(tmp_path: Path) -> None:
+    """A voided key can't be written again (append-only dedupe), so a same-day
+    rerun that re-issues it must say so instead of showing undecidable advice."""
+
+    class _TechByPrefix:
+        def sector(self, ticker: str) -> str:
+            return "Tech" if ticker.startswith("T") else f"Other-{ticker}"
+
+    ledger = AdvisorLedger(str(tmp_path / "ledger"))
+    risk = HoldingsRiskAssessmentUseCase(_provider, FakeNarrator())
+    uc = AdviseUseCase(risk, _TechByPrefix(), _Caps(), ledger, lambda: 1.35)
+    book = [Holding(f"T{i}.TO", 12.0, 1000.0, "TFSA") for i in range(4)] + [
+        Holding(f"O{i}.TO", 13.0, 1000.0, "TFSA") for i in range(4)
+    ]
+    (trim,) = [i for i in uc.run(book, [], {}, AS_OF, AS_OF).items if i.kind == "trim"]
+    ledger.void(trim.key, "test", AS_OF)
+    again = uc.run(book, [], {}, AS_OF, AS_OF)
+    assert f"voided_key_reissued:{trim.key}" in again.warnings

@@ -146,26 +146,39 @@ class AdvisorLedger:
             if r.get("reason") == "void"
         }
 
-    def void(self, advice_key: str, note: str, on: date) -> dict[str, Any]:
+    def void(self, advice_key: str, note: str, on: date) -> list[dict[str, Any]]:
         """Close an advice row issued in error. The row stays in the ledger (it is
         append-only); the void closure removes it from open items, blocking and
-        scoring. `note` says why and is required."""
+        scoring. `note` says why and is required. Voiding a trim also voids its
+        open route, whose proceeds will never arrive. Returns the closure rows."""
         if not note.strip():
             raise ValueError("a void needs a reason (note)")
         if advice_key not in {str(r["key"]) for r in self._store.read("advice")}:
             raise ValueError(f"unknown advice key: {advice_key}")
         if advice_key in self._closed_keys():
             raise ValueError(f"advice already decided or closed: {advice_key}")
-        row: dict[str, Any] = {
-            "key": f"{advice_key}|void",
-            "advice_key": advice_key,
-            "as_of": on.isoformat(),
-            "reason": "void",
-            "note": note.strip(),
-            "rules_version": RULES_VERSION,
-        }
-        self._store.append_new("closures", [row])
-        return row
+        keys = [advice_key] + [
+            str(r["key"])
+            for r in self.open_items()
+            if r.get("kind") == "route" and route_subject(str(r["key"])) == advice_key
+        ]
+        rows: list[dict[str, Any]] = [
+            {
+                "key": f"{k}|void",
+                "advice_key": k,
+                "as_of": on.isoformat(),
+                "reason": "void",
+                "note": (
+                    note.strip()
+                    if k == advice_key
+                    else f"source voided: {note.strip()}"
+                ),
+                "rules_version": RULES_VERSION,
+            }
+            for k in keys
+        ]
+        self._store.append_new("closures", rows)
+        return rows
 
     def review_blocked(self, month: str) -> frozenset[str]:
         """Tickers review alerts and the glide queue skip: blocked_tickers plus
@@ -187,8 +200,11 @@ class AdvisorLedger:
         return out
 
     def glide_queued(self, month: str) -> bool:
+        voided = self.voided_keys()
         return any(
-            r.get("kind") == "glide" and str(r.get("as_of", "")).startswith(month)
+            r.get("kind") == "glide"
+            and str(r.get("as_of", "")).startswith(month)
+            and str(r["key"]) not in voided
             for r in self._store.read("advice")
         )
 
@@ -207,9 +223,10 @@ class AdvisorLedger:
     def routed_subjects(self, open_only: bool = False) -> set[str]:
         """Subjects of route items ever written (or only those still open)."""
         rows = self.open_items() if open_only else self._store.read("advice")
+        voided = self.voided_keys()
         out: set[str] = set()
         for r in rows:
-            if r.get("kind") != "route":
+            if r.get("kind") != "route" or str(r["key"]) in voided:
                 continue
             subject = route_subject(str(r["key"]))
             if subject is not None:
