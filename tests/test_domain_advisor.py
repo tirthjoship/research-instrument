@@ -117,12 +117,12 @@ def test_sector_trim_largest_first() -> None:
     lines = [
         _line("SMALL", "TFSA", 5, qty=5),
         _line("MID", "TFSA", 8, qty=8),
-        _line("BIG", "TFSA", 10, qty=10),
+        _line("ZBIG", "TFSA", 10, qty=10),
         _line("BIG2", "TFSA", 9, qty=9),
         _line("BIG3", "TFSA", 9, qty=9),
     ] + _filler(59, 6)
     trims = [i for i in _advise(lines) if i.kind == "trim"]
-    assert trims and trims[0].ticker == "BIG"
+    assert trims and trims[0].ticker == "ZBIG"
 
 
 def test_sector_trim_spills_to_next_name() -> None:

@@ -142,6 +142,8 @@ def test_moonshot_name_over_cap_stop_adding() -> None:
     items = moonshot_limits(lines, 0.0, AS_OF)
     assert [i.ticker for i in items] == ["M1"]
     assert items[0].kind == "stop_adding"
+    assert items[0].key == f"{AS_OF}|stop_adding|moonshot:M1|None"
+    assert items[0].explainer == "moonshot_limit"
 
 
 def test_moonshot_tier_at_max() -> None:
@@ -152,6 +154,7 @@ def test_moonshot_tier_at_max() -> None:
     assert tier[0].key == f"{AS_OF}|stop_adding|moonshot_tier|None"
     assert "moonshot tier at max" in tier[0].reason
     assert tier[0].kind == "stop_adding"
+    assert tier[0].explainer == "moonshot_limit"
 
 
 def test_moonshot_none_when_within_limits() -> None:
