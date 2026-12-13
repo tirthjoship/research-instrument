@@ -92,6 +92,8 @@ def test_logged_rows_carry_quantity_and_cad_value(tmp_path, monkeypatch) -> None
             str(out_path),
             "--log",
             str(log_path),
+            "--prune-list",
+            str(tmp_path / "delisted.json"),
         ],
     )
     assert result.exit_code == 0, result.output

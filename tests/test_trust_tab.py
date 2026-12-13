@@ -431,3 +431,65 @@ def test_shap_exhibit_has_info_tooltip():  # type: ignore[no-untyped-def]
     assert "tooltip('SHAP value'" in heading_source or (
         'tooltip("SHAP value"' in heading_source
     )
+
+
+def test_track_record_rows_split_backfill_and_forward(tmp_path):  # type: ignore[no-untyped-def]
+    from adapters.visualization.tabs.trust import _track_record_rows
+    from application.track_record_store import TrackRecordStore
+
+    store = TrackRecordStore(str(tmp_path))
+    store.append_new(
+        "monthly",
+        [
+            {
+                "key": "us|2026-08",
+                "market": "us",
+                "month": "2026-08",
+                "phase": "backfill",
+                "excess": 0.01,
+                "net": 0.02,
+                "bench_ret": 0.01,
+            },
+            {
+                "key": "us|2026-09",
+                "market": "us",
+                "month": "2026-09",
+                "phase": "backfill",
+                "excess": -0.02,
+                "net": 0.0,
+                "bench_ret": 0.02,
+            },
+        ],
+    )
+    store.append_new(
+        "pick_outcomes",
+        [
+            {
+                "key": "k1",
+                "market": "us",
+                "phase": "backfill",
+                "horizon": 21,
+                "excess": 0.03,
+            },
+        ],
+    )
+    rows = _track_record_rows(str(tmp_path))
+    assert len(rows) == 1
+    assert rows[0]["Market"] == "US (vs SPY)"
+    assert rows[0]["Period"] == "Backfill (learning only)"
+    assert rows[0]["Months"] == "2"
+    assert rows[0]["Mean monthly excess"] == "-0.50%"
+    assert rows[0]["Pick hit rate (21 sessions)"] == "100%"
+
+
+def test_track_record_rows_empty_store(tmp_path):  # type: ignore[no-untyped-def]
+    from adapters.visualization.tabs.trust import _track_record_rows
+
+    assert _track_record_rows(str(tmp_path)) == []
+
+
+def test_track_record_copy_has_no_dashes_or_contractions():  # type: ignore[no-untyped-def]
+    from adapters.visualization.tabs.trust import _TRACK_RECORD_CAPTION
+
+    assert "—" not in _TRACK_RECORD_CAPTION and "–" not in _TRACK_RECORD_CAPTION
+    assert "'" not in _TRACK_RECORD_CAPTION

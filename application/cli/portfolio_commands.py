@@ -91,7 +91,13 @@ def holdings_risk(
     from datetime import timezone
 
     from application import price_returns as _pr
-    from application.delisted import is_delisted, load_prune_list, record_fetch_outcome
+    from application.delisted import (
+        POISON_RATIO,
+        apply_run_outcomes,
+        is_delisted,
+        load_prune_list,
+        save_prune_list,
+    )
     from application.discipline_log import append_assessments
     from application.fetch_health import FetchHealth
     from application.holdings_reader import read_holdings
@@ -110,10 +116,20 @@ def holdings_risk(
 
     health = FetchHealth()
     prune_state = load_prune_list(prune_list)
+    pruned_share = sum(1 for h in rows if is_delisted(prune_state, h.ticker)) / len(
+        rows
+    )
+    if pruned_share > POISON_RATIO:
+        click.echo(
+            f"PRUNE LIST POISONED: {pruned_share:.0%} of holdings are marked delisted "
+            f"in {prune_list}. This usually means a past data outage. Back up and "
+            "delete that file, then rerun."
+        )
+        raise SystemExit(1)
     _cache: dict[str, list[tuple[datetime, float]]] = {}
+    outcomes: dict[str, bool] = {}
 
     def provider(ticker: str) -> list[tuple[datetime, float]]:
-        nonlocal prune_state
         if ticker in _cache:
             return _cache[ticker]
         if is_delisted(prune_state, ticker):
@@ -130,7 +146,7 @@ def holdings_risk(
             health.record_ok(ticker)
         else:
             health.record_no_data(ticker)
-        prune_state = record_fetch_outcome(prune_state, ticker, had_data=bool(series))
+        outcomes[ticker] = bool(series)
         _cache[ticker] = series
         return series
 
@@ -180,10 +196,15 @@ def holdings_risk(
         f"Broken-trend share: {pf.broken_trend_share:.0%}  Top concentration: {pf.top_concentration:.0%}"
     )
     click.echo(f"Full per-ticker detail written to {out} (gitignored).")
-    from application.delisted import save_prune_list as _spl
-
-    _spl(prune_list, prune_state)
+    prune_state, outage = apply_run_outcomes(prune_state, outcomes)
+    save_prune_list(prune_list, prune_state)
     click.echo(health.summary_line())
+    if outage:
+        click.echo(
+            "FETCH OUTAGE: most tickers returned no data this run. "
+            "Prune list left unchanged."
+        )
+        raise SystemExit(1)
     if health.any_failed():
         click.echo(f"  FETCH FAILURES: {', '.join(health.failed_tickers)}")
         raise SystemExit(1)  # loud: cron under `set -euo pipefail` fails the job
