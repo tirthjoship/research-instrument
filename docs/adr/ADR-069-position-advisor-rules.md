@@ -41,7 +41,7 @@ The advisor is a deterministic weekly check of a personal book held across sever
 | Rule | Value |
 |---|---|
 | Default targets | Core 30%, Dynamic 50%, Moonshot 20% |
-| Effective targets | The `targets` of the latest `tier_reviews` row (by quarter key); the default targets until the first review. Routing, the glide-path core check and the CLI tier table all use the effective targets |
+| Effective targets | The `targets` of the latest `tier_reviews` row written on or before the run date (by quarter key); the default targets until the first review. A review or owner decision dated after the run date is ignored. Routing, the glide-path core check and the CLI tier table all use the effective targets |
 | Moonshot limits | "Stop adding" when one moonshot name is above 3% of the book, or the moonshot tier is at or above 20% |
 | Classification | Broad-index ETFs on a fixed list (VOO, IVV, SPY, SPLG, VTI, XEQT.TO, VFV.TO, XUS.TO, ZSP.TO, XIU.TO, VEQT.TO, NIFTYBEES.NS) are Core; every other ETF is Dynamic; stocks under US$2B market cap are Moonshot; all other stocks are Dynamic. The owner may override per ticker in `data/personal/tiers.yml` (git-ignored). Classification is recomputed on every run |
 | Records | Each run's per-ticker tiers are stored in its `book_snapshots` row. `tier_membership` gets one row per quarter (the first run of the quarter) as an audit record only; the review does not read it |
@@ -52,7 +52,7 @@ Three kinds of money are routed:
 
 1. Trim proceeds: one route item per trim item, in the trim's account and currency.
 2. Owner-accepted glide sales: when a glide item has an `accepted` or `modified` decision, the next advise run routes decision shares times the current CAD value per share of that ticker's line (the first line in trim account order), in that line's account and currency. Each glide item is routed once (route subject `glide:{advice_key}`). A decision without shares is reported as `glide_route_no_shares:{key}`; a ticker no longer held is reported as `glide_route_unpriced:{key}`.
-3. Idle cash: one route item per (account, currency) cash balance above zero (route subject `cash:{account}:{currency}`). While an earlier cash route for the same account and currency is still open, the balance is not routed again.
+3. Idle cash: one route item per (account, currency) cash balance above zero (route subject `cash:{account}:{currency}`). While an earlier cash route for the same account and currency is still open, the balance is not routed again. Cash is routed net of proceeds that already have an open trim or glide route (or a glide route issued in the same run) for that account and currency, so the same dollars are not routed twice.
 
 Each route goes to the tier furthest below its effective target (ties go to core, then dynamic, then moonshot). The money stays in its account. Routing is same-currency only: USD buys `VOO`, CAD buys `VFV.TO`, and advice never proposes a currency conversion (conversion fees are a real cost on small trades). If the destination is Core and the currency has no core ETF (for example INR), no route item is written and the run reports `no_core_etf:{currency}`. In TFSA and FHSA a USD Core buy carries a note that 15% US dividend withholding applies.
 

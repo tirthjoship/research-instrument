@@ -237,25 +237,53 @@ def test_effective_targets_latest_review_else_defaults(tmp_path: Path) -> None:
     from domain.advisor import TIER_TARGETS, Tier
 
     led = AdvisorLedger(str(tmp_path))
-    assert led.effective_targets() == TIER_TARGETS
+    assert led.effective_targets(date(2027, 6, 1)) == TIER_TARGETS
     led.append(
         "tier_reviews",
         [
             {
                 "key": "2027Q2",
+                "as_of": "2027-04-01",
                 "targets": {"core": 0.5, "dynamic": 0.3, "moonshot": 0.2},
             },
             {
                 "key": "2027Q1",
+                "as_of": "2027-01-05",
                 "targets": {"core": 0.4, "dynamic": 0.4, "moonshot": 0.2},
             },
         ],
     )
-    assert led.effective_targets() == {
+    assert led.effective_targets(date(2027, 6, 1)) == {
         Tier.CORE: 0.5,
         Tier.DYNAMIC: 0.3,
         Tier.MOONSHOT: 0.2,
     }
+
+
+def test_effective_targets_ignores_reviews_after_as_of(tmp_path: Path) -> None:
+    from domain.advisor import TIER_TARGETS, Tier
+
+    led = AdvisorLedger(str(tmp_path))
+    led.append(
+        "tier_reviews",
+        [
+            {
+                "key": "2027Q1",
+                "as_of": "2027-04-01",
+                "targets": {"core": 0.4, "dynamic": 0.4, "moonshot": 0.2},
+            }
+        ],
+    )
+    assert led.effective_targets(date(2027, 3, 20)) == TIER_TARGETS
+    assert led.effective_targets(date(2027, 4, 2))[Tier.CORE] == 0.4
+
+
+def test_sold_glide_decisions_ignore_decisions_after_as_of(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    led.append("advice", [_advice("g", "glide", "AAA", "2027-03-01")])
+    led.record_decision("g", "accepted", 1.0, "", date(2027, 4, 1))
+    assert led.sold_glide_decisions(date(2027, 3, 20)) == []
+    assert len(led.sold_glide_decisions(date(2027, 4, 1))) == 1
 
 
 def test_push_commits_only_ledger_files(repo: tuple[Path, Path]) -> None:

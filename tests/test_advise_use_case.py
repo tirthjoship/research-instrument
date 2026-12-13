@@ -196,16 +196,16 @@ def test_idle_cash_routed_per_account_currency(tmp_path: Path) -> None:
 
 def test_idle_cash_not_rerouted_while_open(tmp_path: Path) -> None:
     uc, ledger = _uc(tmp_path)
-    cash = [CashBalance("RRSP", "CAD", 300.0)]
+    cash = [CashBalance("TFSA", "CAD", 300.0)]
     uc.run(_book(), cash, {}, AS_OF, AS_OF)
     later = AS_OF + timedelta(days=7)
     rep = uc.run(_book(), cash, {}, later, later)
-    assert not any("cash:RRSP:CAD" in k for k in _routes(rep))
-    first = f"{AS_OF}|route|cash:RRSP:CAD"
+    assert not any("cash:TFSA:CAD" in k for k in _routes(rep))
+    first = f"{AS_OF}|route|cash:TFSA:CAD"
     ledger.record_decision(first, "declined", None, "", later)
     later2 = later + timedelta(days=7)
     rep2 = uc.run(_book(), cash, {}, later2, later2)
-    assert f"{later2}|route|cash:RRSP:CAD" in _routes(rep2)
+    assert f"{later2}|route|cash:TFSA:CAD" in _routes(rep2)
 
 
 def _seed_glide(ledger: AdvisorLedger, action: str, shares: float | None) -> str:
@@ -265,10 +265,12 @@ def test_routing_uses_effective_targets(tmp_path: Path) -> None:
         [
             {
                 "key": "2026Q2",
+                "as_of": "2026-07-02",
                 "targets": {"core": 0.3, "dynamic": 0.5, "moonshot": 0.2},
             },
             {
                 "key": "2026Q3",
+                "as_of": "2026-10-02",
                 "targets": {"core": 0.1, "dynamic": 0.5, "moonshot": 0.4},
             },
         ],
@@ -278,6 +280,72 @@ def test_routing_uses_effective_targets(tmp_path: Path) -> None:
     routes = list(_routes(rep2).values())
     assert routes and all(r.ticker is None for r in routes)
     assert all("moonshot" in r.reason for r in routes)
+
+
+def test_review_dated_after_run_is_ignored_until_its_date(tmp_path: Path) -> None:
+    from domain.advisor import TIER_TARGETS
+
+    uc, ledger = _uc(tmp_path)
+    ledger.append(
+        "tier_reviews",
+        [
+            {
+                "key": "2026Q4",
+                "as_of": "2026-12-20",
+                "targets": {"core": 0.1, "dynamic": 0.5, "moonshot": 0.4},
+            }
+        ],
+    )
+    assert uc.run(_book(), [], {}, AS_OF, AS_OF).targets == TIER_TARGETS
+
+
+def test_glide_decision_dated_after_run_is_not_routed(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    _seed_glide(ledger, "accepted", 4.0)  # decision dated 2026-11-03
+    early = date(2026, 11, 2)
+    rep = uc.run(_book(), [], {}, early, early)
+    assert not any("glide:" in k for k in _routes(rep))
+
+
+def _seed_open_trim_route(ledger: AdvisorLedger, amount: float) -> None:
+    ledger.append(
+        "advice",
+        [
+            {
+                "key": "2026-12-01|route|2026-12-01|trim|ZZZ|TFSA",
+                "as_of": "2026-12-01",
+                "kind": "route",
+                "account_type": "TFSA",
+                "currency": "USD",
+                "amount_cad": amount,
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+
+
+def test_cash_netted_against_open_trim_route(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path, fx=2.0)
+    _seed_open_trim_route(ledger, 1000.0)
+    rep = uc.run(_book(), [CashBalance("TFSA", "USD", 500.0)], {}, AS_OF, AS_OF)
+    assert not any("cash:TFSA:USD" in k for k in _routes(rep))
+
+
+def test_cash_above_open_trim_route_routes_remainder(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path, fx=2.0)
+    _seed_open_trim_route(ledger, 1000.0)
+    rep = uc.run(_book(), [CashBalance("TFSA", "USD", 750.0)], {}, AS_OF, AS_OF)
+    route = _routes(rep)[f"{AS_OF}|route|cash:TFSA:USD"]
+    assert route.amount_cad == pytest.approx(500.0)
+
+
+def test_cash_netted_against_same_run_glide_route(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    gk = _seed_glide(ledger, "accepted", 4.0)  # 400 CAD in TFSA
+    rep = uc.run(_book(), [CashBalance("TFSA", "CAD", 400.0)], {}, AS_OF, AS_OF)
+    routes = _routes(rep)
+    assert f"{AS_OF}|route|glide:{gk}" in routes
+    assert not any("cash:TFSA:CAD" in k for k in routes)
 
 
 # --- open items and blocking -------------------------------------------------

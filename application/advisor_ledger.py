@@ -146,9 +146,13 @@ class AdvisorLedger:
             for r in self._store.read("advice")
         )
 
-    def effective_targets(self) -> dict[Tier, float]:
-        """Targets of the latest tier review (by quarter key), else TIER_TARGETS."""
-        reviews = self._store.read("tier_reviews")
+    def effective_targets(self, as_of: date) -> dict[Tier, float]:
+        """Targets of the latest tier review written on or before as_of, else TIER_TARGETS."""
+        reviews = [
+            r
+            for r in self._store.read("tier_reviews")
+            if date.fromisoformat(str(r["as_of"])) <= as_of
+        ]
         if not reviews:
             return dict(TIER_TARGETS)
         latest = max(reviews, key=lambda r: str(r["key"]))
@@ -166,8 +170,10 @@ class AdvisorLedger:
                 out.add(subject)
         return out
 
-    def sold_glide_decisions(self) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-        """(glide advice row, decision row) for glide items the owner sold."""
+    def sold_glide_decisions(
+        self, as_of: date
+    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+        """(glide advice row, decision row) for glide items the owner sold on or before as_of."""
         glides = {
             str(r["key"]): r
             for r in self._store.read("advice")
@@ -176,7 +182,9 @@ class AdvisorLedger:
         return [
             (glides[str(d["advice_key"])], d)
             for d in self._store.read("decisions")
-            if str(d["advice_key"]) in glides and d.get("action") in _SOLD
+            if str(d["advice_key"]) in glides
+            and d.get("action") in _SOLD
+            and date.fromisoformat(str(d["date"])) <= as_of
         ]
 
     def record_decision(

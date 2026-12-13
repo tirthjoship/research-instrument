@@ -165,7 +165,7 @@ def run_quarterly_review(
     reviews = ledger.read("tier_reviews")
     if any(r["key"] == quarter for r in reviews):
         raise ValueError(f"quarter {quarter} already reviewed")
-    current = ledger.effective_targets()
+    current = ledger.effective_targets(today or date.today())
 
     to_cad = _fx_to_cad(prices)
     snaps = [

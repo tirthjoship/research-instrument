@@ -156,6 +156,7 @@ def test_quarterly_review_starts_from_last_review_targets(tmp_path: Path) -> Non
         [
             {
                 "key": "2025Q4",
+                "as_of": "2026-01-02",
                 "targets": {"core": 0.40, "dynamic": 0.40, "moonshot": 0.20},
                 "rules_version": "advisor-v1",
             }
@@ -385,6 +386,7 @@ def test_regain_end_to_end_after_two_quarters(tmp_path: Path) -> None:
         [
             {
                 "key": "2025Q4",
+                "as_of": "2026-01-02",
                 "targets": {"core": 0.40, "dynamic": 0.40, "moonshot": 0.20},
                 "rules_version": "advisor-v1",
             }
@@ -406,6 +408,7 @@ def test_no_regain_with_one_quarter_of_data(tmp_path: Path) -> None:
         [
             {
                 "key": "2025Q4",
+                "as_of": "2026-01-02",
                 "targets": {"core": 0.40, "dynamic": 0.40, "moonshot": 0.20},
                 "rules_version": "advisor-v1",
             }

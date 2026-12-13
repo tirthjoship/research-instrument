@@ -10,7 +10,7 @@ from typing import Any, Protocol
 import yaml
 
 from application.advisor_inputs import CashBalance
-from application.advisor_ledger import AdvisorLedger
+from application.advisor_ledger import AdvisorLedger, route_subject
 from application.holdings_reader import Holding
 from application.holdings_risk import HoldingsRiskAssessmentUseCase
 from domain.advisor import (
@@ -142,7 +142,7 @@ class AdviseUseCase:
         )
         blocked = self._ledger.blocked_tickers(month)
         review_blocked = self._ledger.review_blocked(month)
-        targets = self._ledger.effective_targets()
+        targets = self._ledger.effective_targets(as_of)
         items = [
             *concentration_advice(
                 lines,
@@ -164,7 +164,7 @@ class AdviseUseCase:
             ),
         ]
         weights = tier_weights(lines, cash_cad)
-        sources = self._route_sources(items, lines, cash_cad_by, warnings)
+        sources = self._route_sources(items, lines, cash_cad_by, warnings, as_of)
         for amount, currency, account, subject in sources:
             route = route_proceeds(
                 amount, currency, account, weights, targets, as_of_s, subject
@@ -257,11 +257,13 @@ class AdviseUseCase:
         lines: list[BookLine],
         cash: list[tuple[CashBalance, float]],
         warnings: list[str],
+        as_of: date,
     ) -> list[tuple[float, str, str, str]]:
         """(amount CAD, currency, account, subject) for every pot of money to route.
 
-        Trim proceeds, idle cash not already pending in an open route item, and
-        owner-accepted glide sales that have never been routed.
+        Trim proceeds, owner-accepted glide sales that have never been routed,
+        and idle cash net of money that already has a trim or glide route
+        (open, or a glide route issued in this run) for the same account and currency.
         """
         out: list[tuple[float, str, str, str]] = []
         for trim in [i for i in items if i.kind == "trim"]:
@@ -274,13 +276,8 @@ class AdviseUseCase:
                     f"trim item missing amount/currency/account: {trim.key}"
                 )
             out.append((trim.amount_cad, trim.currency, trim.account_type, trim.key))
-        pending = self._ledger.routed_subjects(open_only=True)
-        for bal, cad in cash:
-            subject = f"cash:{bal.account_type}:{bal.currency}"
-            if bal.amount > 0 and subject not in pending:
-                out.append((cad, bal.currency, bal.account_type, subject))
         routed = self._ledger.routed_subjects()
-        for advice, decision in self._ledger.sold_glide_decisions():
+        for advice, decision in self._ledger.sold_glide_decisions(as_of):
             key = str(advice["key"])
             subject = f"glide:{key}"
             if subject in routed:
@@ -297,6 +294,27 @@ class AdviseUseCase:
             out.append(
                 (float(shares) * per_share, line.currency, line.account_type, subject)
             )
+        covered: dict[tuple[str, str], float] = {}
+        for amount, currency, account, subject in out:
+            if not subject.startswith("glide:"):
+                continue  # a trim proposed today has not been sold yet
+            covered[(account, currency)] = (
+                covered.get((account, currency), 0.0) + amount
+            )
+        for r in self._ledger.open_items():
+            src = route_subject(str(r["key"])) if r.get("kind") == "route" else None
+            if src is None or src.startswith("cash:"):
+                continue
+            k = (str(r.get("account_type")), str(r.get("currency")))
+            covered[k] = covered.get(k, 0.0) + float(r.get("amount_cad") or 0.0)
+        pending = self._ledger.routed_subjects(open_only=True)
+        for bal, cad in cash:
+            subject = f"cash:{bal.account_type}:{bal.currency}"
+            if bal.amount <= 0 or subject in pending:
+                continue
+            remainder = cad - covered.get((bal.account_type, bal.currency), 0.0)
+            if remainder > 0:
+                out.append((remainder, bal.currency, bal.account_type, subject))
         return out
 
     def _close_changed(self, qty: dict[tuple[str, str], float], as_of_s: str) -> None:
