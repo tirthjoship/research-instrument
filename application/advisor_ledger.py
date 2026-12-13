@@ -1,0 +1,117 @@
+"""Private append-only advisor ledger: a thin wrapper over TrackRecordStore."""
+
+from __future__ import annotations
+
+import subprocess
+from datetime import date
+from typing import Any
+
+from application.track_record_store import (
+    TrackRecordStore,
+    committed_text,
+    verify_append_only,
+)
+from domain.advisor import RULES_VERSION
+
+ADVISOR_FILES: tuple[str, ...] = (
+    "advice",
+    "closures",
+    "decisions",
+    "decision_scores",
+    "book_snapshots",
+    "tier_membership",
+    "tier_reviews",
+)
+_ACTIONABLE = ("trim", "route", "glide")
+_ACTIONS = ("accepted", "modified", "declined")
+
+
+class AdvisorLedger:
+    def __init__(self, root: str) -> None:
+        self._root = root
+        self._store = TrackRecordStore(root)
+
+    def read(self, name: str) -> list[dict[str, Any]]:
+        self._check(name)
+        return self._store.read(name)
+
+    def append(self, name: str, rows: list[dict[str, Any]]) -> int:
+        self._check(name)
+        return self._store.append_new(name, rows)
+
+    @staticmethod
+    def _check(name: str) -> None:
+        if name not in ADVISOR_FILES:
+            raise ValueError(f"unknown ledger file: {name}")
+
+    def _closed_keys(self) -> set[str]:
+        keys = {str(r["advice_key"]) for r in self._store.read("decisions")}
+        keys |= {str(r["advice_key"]) for r in self._store.read("closures")}
+        return keys
+
+    def open_items(self) -> list[dict[str, Any]]:
+        closed = self._closed_keys()
+        return [
+            r
+            for r in self._store.read("advice")
+            if r.get("kind") in _ACTIONABLE and str(r["key"]) not in closed
+        ]
+
+    def blocked_tickers(self, month: str) -> frozenset[str]:
+        blocked = {str(r["ticker"]) for r in self.open_items() if r.get("ticker")}
+        for r in self._store.read("advice"):
+            if (
+                r.get("kind") == "trim"
+                and r.get("ticker")
+                and str(r.get("as_of", "")).startswith(month)
+            ):
+                blocked.add(str(r["ticker"]))
+        return frozenset(blocked)
+
+    def glide_queued(self, month: str) -> bool:
+        return any(
+            r.get("kind") == "glide" and str(r.get("as_of", "")).startswith(month)
+            for r in self._store.read("advice")
+        )
+
+    def record_decision(
+        self, advice_key: str, action: str, shares: float | None, note: str, on: date
+    ) -> dict[str, Any]:
+        if action not in _ACTIONS:
+            raise ValueError(f"action must be one of {_ACTIONS}, got {action!r}")
+        if advice_key not in {str(r["key"]) for r in self._store.read("advice")}:
+            raise ValueError(f"unknown advice key: {advice_key}")
+        if advice_key in self._closed_keys():
+            raise ValueError(f"advice already decided or closed: {advice_key}")
+        row: dict[str, Any] = {
+            "key": f"{advice_key}|decision",
+            "advice_key": advice_key,
+            "date": on.isoformat(),
+            "action": action,
+            "shares": shares,
+            "note": note,
+            "rules_version": RULES_VERSION,
+        }
+        self._store.append_new("decisions", [row])
+        return row
+
+    def _git(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *args], cwd=self._root, capture_output=True, text=True, check=True
+        )
+
+    def push(self, message: str) -> None:
+        for name in ADVISOR_FILES:
+            path = self._store.path(name)
+            current = path.read_text() if path.exists() else ""
+            old = committed_text(self._root, "HEAD", f"{name}.jsonl")
+            if not verify_append_only(old, current):
+                raise RuntimeError(
+                    f"{name}.jsonl was rewritten, not appended; refusing to push"
+                )
+        existing = [f"{n}.jsonl" for n in ADVISOR_FILES if self._store.path(n).exists()]
+        if existing:
+            self._git("add", *existing)
+        if self._git("status", "--porcelain").stdout.strip():
+            self._git("commit", "-m", message)
+        self._git("push")

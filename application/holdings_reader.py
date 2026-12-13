@@ -19,6 +19,8 @@ class Holding:
     shares: float
     cost_basis: float
     account_type: str
+    currency: str = "CAD"
+    security_type: str = "EQUITY"
 
 
 _TSX = {"TSX", "TSE", "XTSE"}
@@ -139,9 +141,11 @@ def aggregate_holdings_by_ticker(holdings: list[Holding]) -> list[Holding]:
     cost: dict[str, float] = defaultdict(float)
     account_types: dict[str, set[str]] = defaultdict(set)
     order: list[str] = []
+    first: dict[str, Holding] = {}
     for h in holdings:
         if h.ticker not in shares:
             order.append(h.ticker)
+            first[h.ticker] = h
         shares[h.ticker] += h.shares
         cost[h.ticker] += h.cost_basis
         account_types[h.ticker].add(h.account_type)
@@ -156,6 +160,8 @@ def aggregate_holdings_by_ticker(holdings: list[Holding]) -> list[Holding]:
                 shares=shares[ticker],
                 cost_basis=cost[ticker],
                 account_type=account_type,
+                currency=first[ticker].currency,
+                security_type=first[ticker].security_type,
             )
         )
     return out
@@ -188,6 +194,8 @@ def read_holdings(path: str) -> list[Holding]:
                     cost_basis=cost,
                     account_type=_get(row, "account type")
                     or _get(row, "account classification"),
+                    currency=(_get(row, "market price currency") or "CAD").upper(),
+                    security_type=(_get(row, "security type") or "EQUITY").upper(),
                 )
             )
     return out
