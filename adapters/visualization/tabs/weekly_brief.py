@@ -17,6 +17,7 @@ from typing import Any
 
 import streamlit as st
 
+from adapters.visualization.advisor_view import render_advisor_from_environment
 from adapters.visualization.book_context import (
     SESSION_BRIEF_PATH_KEY,
     SESSION_HOLDINGS_CSV_KEY,
@@ -1208,6 +1209,8 @@ def render(
         st.info("Book loaded from session. Run weekly-brief to see Front-Desk vitals.")
         _render_run_brief_gate(ctx, None)
         return
+
+    render_advisor_from_environment()
 
     days = staleness_days(summary.get("as_of", ""))
     if days is not None and days > 8:

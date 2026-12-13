@@ -139,3 +139,39 @@ def test_aggregate_holdings_by_ticker_single_lot_passthrough():
     raw = [Holding(ticker="NVDA", shares=2.0, cost_basis=400.0, account_type="RRSP")]
     out = aggregate_holdings_by_ticker(raw)
     assert out == raw
+
+
+def test_read_holdings_currency_from_ticker_when_column_missing(tmp_path):
+    from application.holdings_reader import read_holdings
+
+    p = tmp_path / "h.csv"
+    p.write_text(
+        "Symbol,Quantity,Account Type,Exchange\n"
+        "RY,10,TFSA,TSX\n"
+        "AAPL,5,RRSP,NASDAQ\n"
+        "RELIANCE,3,RRSP,NSE\n"
+        "XYZ,4,RRSP,TSXV\n"
+    )
+    by = {h.ticker: h.currency for h in read_holdings(str(p))}
+    assert by == {"RY.TO": "CAD", "AAPL": "USD", "RELIANCE.NS": "INR", "XYZ.V": "CAD"}
+
+
+def test_read_holdings_currency_column_wins(tmp_path):
+    from application.holdings_reader import read_holdings
+
+    p = tmp_path / "h.csv"
+    p.write_text(
+        "Symbol,Quantity,Account Type,Exchange,Market Price Currency\n"
+        "SHOP,1,TFSA,NYSE,cad\n"
+        "MSFT,1,TFSA,NASDAQ,\n"
+    )
+    by = {h.ticker: h.currency for h in read_holdings(str(p))}
+    assert by == {"SHOP": "CAD", "MSFT": "USD"}
+
+
+def test_currency_of_single_source():
+    from application import advisor_review, holdings_reader
+    from domain.ticker_currency import currency_of
+
+    assert advisor_review.currency_of is currency_of
+    assert holdings_reader.currency_of is currency_of
