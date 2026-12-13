@@ -341,3 +341,33 @@ def test_advise_bad_tiers_file_is_clean_error(
     )
     assert res.exit_code == 1, res.output  # type: ignore[attr-defined]
     assert "unknown tier" in res.output  # type: ignore[attr-defined]
+
+
+def test_void_records_reason_and_requires_one(ledger_dir: Path) -> None:
+    led = AdvisorLedger(str(ledger_dir))
+    led.append(
+        "advice",
+        [
+            {
+                "key": "k1",
+                "kind": "trim",
+                "ticker": "AAA",
+                "as_of": "2026-12-13",
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+    missing = CliRunner().invoke(
+        cli, ["advise-void", "k1", "--ledger", str(ledger_dir)]
+    )
+    assert missing.exit_code != 0 and "--reason" in missing.output
+    res = CliRunner().invoke(
+        cli, ["advise-void", "k1", "--reason", "bug", "--ledger", str(ledger_dir)]
+    )
+    assert res.exit_code == 0, res.output
+    assert res.output.strip() == "Voided k1"
+    assert led.voided_keys() == {"k1"}
+    again = CliRunner().invoke(
+        cli, ["advise-void", "k1", "--reason", "bug", "--ledger", str(ledger_dir)]
+    )
+    assert again.exit_code != 0 and "already decided or closed" in again.output

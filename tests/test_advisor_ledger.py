@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -311,3 +312,48 @@ def test_git_hook_variables_do_not_reach_tests() -> None:
 
     for var in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
         assert var not in os.environ
+
+
+def _sector_trim(key: str, ticker: str, sector: str, as_of: str) -> dict[str, Any]:
+    row = _advice(key, "trim", ticker, as_of)
+    row["sector"] = sector
+    return row
+
+
+def test_blocked_sectors_this_month_and_open(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    led.append(
+        "advice",
+        [
+            _sector_trim("s1", "AAA", "Tech", "2026-12-13"),
+            _advice("t1", "trim", "BBB", "2026-12-13"),  # stock rule: no sector
+            _sector_trim("s2", "CCC", "Energy", "2026-11-02"),
+        ],
+    )
+    led.record_decision("s2", "accepted", 1.0, "", date(2026, 11, 3))
+    assert led.blocked_sectors("2026-12") == frozenset({"Tech"})
+    # Next month: s1 is still open, so Tech stays blocked until decided.
+    assert led.blocked_sectors("2027-01") == frozenset({"Tech"})
+    led.record_decision("s1", "accepted", 1.0, "", date(2026, 12, 14))
+    assert led.blocked_sectors("2027-01") == frozenset()
+
+
+def test_void_closes_unblocks_and_refuses_decisions(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    led.append("advice", [_sector_trim("s1", "AAA", "Tech", "2026-12-13")])
+    led.void("s1", "duplicate sector trim from a same-day rerun", date(2026, 12, 13))
+    assert led.open_items() == []
+    assert "AAA" not in led.blocked_tickers("2026-12")
+    assert led.blocked_sectors("2026-12") == frozenset()
+    assert led.voided_keys() == {"s1"}
+    (row,) = led.read("closures")
+    assert row["reason"] == "void"
+    assert row["note"] == "duplicate sector trim from a same-day rerun"
+    with pytest.raises(ValueError, match="already decided or closed"):
+        led.record_decision("s1", "declined", None, "", date(2026, 12, 14))
+    with pytest.raises(ValueError, match="already decided or closed"):
+        led.void("s1", "again", date(2026, 12, 14))
+    with pytest.raises(ValueError, match="unknown advice key"):
+        led.void("nope", "x", date(2026, 12, 14))
+    with pytest.raises(ValueError, match="reason"):
+        led.void("s1", "  ", date(2026, 12, 14))

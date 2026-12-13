@@ -220,9 +220,12 @@ def concentration_advice(
     blocked: frozenset[str],
     fractional: bool = True,
     pending: dict[str, float] | None = None,
+    blocked_sectors: frozenset[str] = frozenset(),
 ) -> list[AdviceItem]:
     """Stock and sector limits. `pending` is the CAD amount of open trims issued
-    earlier (ticker -> CAD); it comes off the sector weight like a same-run trim."""
+    earlier (ticker -> CAD); it comes off the sector weight like a same-run trim.
+    Sectors in `blocked_sectors` were trimmed this month (or hold an open sector
+    trim): they still get "stop adding" but no new trim until next month."""
     total = book_total_cad(lines, cash_cad)
     if total <= 0:
         return []
@@ -303,6 +306,8 @@ def concentration_advice(
                     rules_version=RULES_VERSION,
                 )
             )
+        if sec in blocked_sectors:
+            continue
         after = (
             sector_mv[sec]
             - sum(

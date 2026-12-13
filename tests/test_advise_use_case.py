@@ -404,3 +404,25 @@ def test_only_concentration_cards_speak_of_trimming() -> None:
             continue
         action = str(entry["typical_action"]).lower()
         assert "trim" not in action, key
+
+
+def test_rerun_in_same_month_issues_no_second_sector_trim(tmp_path: Path) -> None:
+    """Regression: the open sector trim used to come off the sector weight, and a
+    rerun trimmed the next-largest name in the same sector again."""
+
+    class _TechByPrefix:
+        def sector(self, ticker: str) -> str:
+            return "Tech" if ticker.startswith("T") else f"Other-{ticker}"
+
+    ledger = AdvisorLedger(str(tmp_path / "ledger"))
+    risk = HoldingsRiskAssessmentUseCase(_provider, FakeNarrator())
+    uc = AdviseUseCase(risk, _TechByPrefix(), _Caps(), ledger, lambda: 1.35)
+    # Tech 48% of the book across four names at 12% each: no stock rule fires.
+    book = [Holding(f"T{i}.TO", 12.0, 1000.0, "TFSA") for i in range(4)] + [
+        Holding(f"O{i}.TO", 13.0, 1000.0, "TFSA") for i in range(4)
+    ]
+    first = [i for i in uc.run(book, [], {}, AS_OF, AS_OF).items if i.kind == "trim"]
+    assert [(i.ticker, i.sector) for i in first] == [("T0.TO", "Tech")]
+    later = AS_OF + timedelta(days=7)
+    again = uc.run(book, [], {}, later, later).items
+    assert [i for i in again if i.kind == "trim"] == []

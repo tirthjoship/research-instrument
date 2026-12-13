@@ -105,21 +105,67 @@ class AdvisorLedger:
             month,
         )
 
+    def _trims_open_or_this_month(self, month: str) -> list[dict[str, Any]]:
+        """Trim rows still open, plus trims issued this month; voided ones never count."""
+        voided = self.voided_keys()
+        open_keys = {
+            str(r["key"]) for r in self.open_items() if r.get("kind") == "trim"
+        }
+        return [
+            r
+            for r in self._store.read("advice")
+            if r.get("kind") == "trim"
+            and str(r["key"]) not in voided
+            and (
+                str(r["key"]) in open_keys or str(r.get("as_of", "")).startswith(month)
+            )
+        ]
+
     def blocked_tickers(self, month: str) -> frozenset[str]:
         """Tickers concentration advice must skip: open trims, plus trims issued this month."""
-        blocked = {
+        return frozenset(
             str(r["ticker"])
-            for r in self.open_items()
-            if r.get("kind") == "trim" and r.get("ticker")
+            for r in self._trims_open_or_this_month(month)
+            if r.get("ticker")
+        )
+
+    def blocked_sectors(self, month: str) -> frozenset[str]:
+        """Sectors with a sector trim still open or issued this month: one third of
+        the excess per month, so no second sector trim until next month."""
+        return frozenset(
+            str(r["sector"])
+            for r in self._trims_open_or_this_month(month)
+            if r.get("sector")
+        )
+
+    def voided_keys(self) -> set[str]:
+        """Advice keys closed as void (issued in error): never acted on or scored."""
+        return {
+            str(r["advice_key"])
+            for r in self._store.read("closures")
+            if r.get("reason") == "void"
         }
-        for r in self._store.read("advice"):
-            if (
-                r.get("kind") == "trim"
-                and r.get("ticker")
-                and str(r.get("as_of", "")).startswith(month)
-            ):
-                blocked.add(str(r["ticker"]))
-        return frozenset(blocked)
+
+    def void(self, advice_key: str, note: str, on: date) -> dict[str, Any]:
+        """Close an advice row issued in error. The row stays in the ledger (it is
+        append-only); the void closure removes it from open items, blocking and
+        scoring. `note` says why and is required."""
+        if not note.strip():
+            raise ValueError("a void needs a reason (note)")
+        if advice_key not in {str(r["key"]) for r in self._store.read("advice")}:
+            raise ValueError(f"unknown advice key: {advice_key}")
+        if advice_key in self._closed_keys():
+            raise ValueError(f"advice already decided or closed: {advice_key}")
+        row: dict[str, Any] = {
+            "key": f"{advice_key}|void",
+            "advice_key": advice_key,
+            "as_of": on.isoformat(),
+            "reason": "void",
+            "note": note.strip(),
+            "rules_version": RULES_VERSION,
+        }
+        self._store.append_new("closures", [row])
+        return row
 
     def review_blocked(self, month: str) -> frozenset[str]:
         """Tickers review alerts and the glide queue skip: blocked_tickers plus

@@ -151,6 +151,7 @@ class AdviseUseCase:
                 blocked,
                 fractional,
                 self._ledger.pending_trims(),
+                self._ledger.blocked_sectors(month),
             ),
             *moonshot_limits(lines, cash_cad, as_of_s),
             *review_alerts(lines, as_of_s, review_blocked),
