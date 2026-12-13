@@ -158,7 +158,8 @@ def test_stale_run_does_not_push(
     pushed: list[str] = []
     monkeypatch.setattr(AdvisorLedger, "push", lambda self, m: pushed.append(m))
     monkeypatch.setattr(ac, "_advise_use_case", lambda ledger: _FakeUC(_report(True)))
-    _advise(["--holdings", str(holdings), "--ledger", str(ledger_dir), "--push"])
+    res = _advise(["--holdings", str(holdings), "--ledger", str(ledger_dir), "--push"])
+    assert res.exit_code == 0, res.output  # type: ignore[attr-defined]
     assert pushed == []
 
 
@@ -261,7 +262,10 @@ def test_score_calls_through(monkeypatch: pytest.MonkeyPatch, ledger_dir: Path) 
     monkeypatch.setattr(ac, "_price_provider", lambda: (lambda t: []))
     res = CliRunner().invoke(cli, ["advise-score", "--ledger", str(ledger_dir)])
     assert res.exit_code == 0, res.output
-    assert "2" in res.output and "skipped" in res.output and "pending" in res.output
+    assert (
+        "Scored 2 rows; 1 skipped (out of scope); 3 pending (missing data)"
+        in res.output
+    )
 
 
 def test_advise_tier_table_shows_effective_targets(
@@ -302,3 +306,38 @@ def test_advise_prints_open_items(
     line = next(ln for ln in out.splitlines() if "2026-12-06|trim|AAA|RRSP" in ln)
     for part in ("trim", "AAA", "RRSP", "issued 2026-12-06"):
         assert part in line
+
+
+def test_advise_bad_as_of_is_clean_error(
+    monkeypatch: pytest.MonkeyPatch, ledger_dir: Path, holdings: Path
+) -> None:
+    monkeypatch.setattr(ac, "_advise_use_case", lambda ledger: _FakeUC(_report(False)))
+    res = _advise(
+        ["--holdings", str(holdings), "--ledger", str(ledger_dir), "--as-of", "12/13"]
+    )
+    assert res.exit_code == 1, res.output  # type: ignore[attr-defined]
+    assert "Error:" in res.output and "--as-of" in res.output  # type: ignore[attr-defined]
+    assert res.exception is None or isinstance(res.exception, SystemExit)  # type: ignore[attr-defined]
+
+
+def test_advise_bad_tiers_file_is_clean_error(
+    monkeypatch: pytest.MonkeyPatch, ledger_dir: Path, holdings: Path, tmp_path: Path
+) -> None:
+    from application.advisor_inputs import load_tier_overrides
+
+    tiers = tmp_path / "tiers.yml"
+    tiers.write_text("AAA: rocket\n")
+    monkeypatch.setattr(ac, "load_tier_overrides", load_tier_overrides)
+    monkeypatch.setattr(ac, "_advise_use_case", lambda ledger: _FakeUC(_report(False)))
+    res = _advise(
+        [
+            "--holdings",
+            str(holdings),
+            "--ledger",
+            str(ledger_dir),
+            "--tiers",
+            str(tiers),
+        ]
+    )
+    assert res.exit_code == 1, res.output  # type: ignore[attr-defined]
+    assert "unknown tier" in res.output  # type: ignore[attr-defined]

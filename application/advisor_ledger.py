@@ -216,7 +216,9 @@ class AdvisorLedger:
                 )
         existing = [f"{n}.jsonl" for n in ADVISOR_FILES if self._store.path(n).exists()]
         if existing:
-            self._git("add", *existing)
-        if self._git("status", "--porcelain").stdout.strip():
-            self._git("commit", "-m", message)
+            # Status and commit are limited to the ledger files, so anything
+            # else staged in the ledger repo is never swept into the commit.
+            self._git("add", "--", *existing)
+            if self._git("status", "--porcelain", "--", *existing).stdout.strip():
+                self._git("commit", "-m", message, "--", *existing)
         self._git("push")

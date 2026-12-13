@@ -162,15 +162,24 @@ def advise(
 ) -> None:
     """Weekly advice: concentration limits, routing, glide-path (decision-support)."""
     ledger = _open_ledger(ledger_path)
+    try:
+        today = date.fromisoformat(as_of) if as_of else date.today()
+    except ValueError:
+        raise click.ClickException(
+            f"--as-of must be YYYY-MM-DD, got {as_of!r}"
+        ) from None
     path = holdings or newest_holdings_file()
     rows = read_holdings(path)
     if not rows:
         raise click.ClickException(f"no holdings found at {path}")
-    today = date.fromisoformat(as_of) if as_of else date.today()
+    try:
+        overrides = load_tier_overrides(tiers)
+    except ValueError as e:
+        raise click.ClickException(f"{tiers}: {e}") from None
     report = _advise_use_case(ledger).run(
         holdings=rows,
         cash=load_cash(cash),
-        overrides=load_tier_overrides(tiers),
+        overrides=overrides,
         as_of=today,
         holdings_on=holdings_date(path, as_of),
         fractional=not whole_shares,

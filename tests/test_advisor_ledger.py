@@ -256,3 +256,21 @@ def test_effective_targets_latest_review_else_defaults(tmp_path: Path) -> None:
         Tier.DYNAMIC: 0.3,
         Tier.MOONSHOT: 0.2,
     }
+
+
+def test_push_commits_only_ledger_files(repo: tuple[Path, Path]) -> None:
+    bare, clone = repo
+    led = AdvisorLedger(str(clone))
+    (clone / "README.md").write_text("ledger\n")
+    _run(clone, "add", "README.md")
+    _run(clone, "commit", "-m", "init")
+    _run(clone, "push", "-u", "origin", "main")
+    (clone / "notes.txt").write_text("private scratch\n")
+    _run(clone, "add", "notes.txt")
+    _push_with_identity(led, "nothing")  # only an unrelated staged file
+    assert _run(bare, "log", "main", "--format=%s").split() == ["init"]
+    led.append("advice", [_advice("a", "trim", "AAA", "2026-12-13")])
+    _push_with_identity(led, "first")
+    files = _run(bare, "show", "--name-only", "--format=", "main").split()
+    assert files == ["advice.jsonl"]
+    assert "notes.txt" in _run(clone, "diff", "--cached", "--name-only")
