@@ -1,0 +1,333 @@
+"""Deterministic position-advisor rules (ADR-069). Stdlib only."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from enum import Enum
+
+RULES_VERSION = "advisor-v1"
+STOCK_SOFT = 0.10
+STOCK_HARD = 0.20
+SECTOR_SOFT = 0.20
+SECTOR_HARD = 0.35
+TRIM_FRACTION = 1 / 3
+MOONSHOT_MAX = 0.20
+MOONSHOT_NAME_MAX = 0.03
+ACCOUNT_ORDER: tuple[str, ...] = ("RRSP", "TFSA", "FHSA", "Non-registered")
+CORE_BUY: dict[str, str] = {"USD": "VOO", "CAD": "VFV.TO"}
+CORE_ETFS: frozenset[str] = frozenset(
+    {
+        "VOO",
+        "IVV",
+        "SPY",
+        "SPLG",
+        "VTI",
+        "XEQT.TO",
+        "VFV.TO",
+        "XUS.TO",
+        "ZSP.TO",
+        "XIU.TO",
+        "VEQT.TO",
+        "NIFTYBEES.NS",
+    }
+)
+STALE_DAYS = 14
+
+_EPS = 1e-9
+
+
+class Tier(str, Enum):
+    CORE = "core"
+    DYNAMIC = "dynamic"
+    MOONSHOT = "moonshot"
+
+
+TIER_TARGETS: dict[Tier, float] = {
+    Tier.CORE: 0.30,
+    Tier.DYNAMIC: 0.50,
+    Tier.MOONSHOT: 0.20,
+}
+
+
+@dataclass(frozen=True)
+class BookLine:
+    ticker: str
+    account_type: str
+    currency: str
+    quantity: float
+    market_value_cad: float
+    sector: str
+    is_fund: bool
+    tier: Tier
+    relative_strength: float | None
+    risk_verdict: str
+    behavior_flags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AdviceItem:
+    key: str
+    as_of: str
+    kind: str  # trim | stop_adding | route | glide | review
+    ticker: str | None
+    sector: str | None
+    account_type: str | None
+    currency: str | None
+    shares: float | None
+    amount_cad: float | None
+    reason: str
+    explainer: str
+    warnings: tuple[str, ...]
+    rules_version: str
+
+    def to_row(self) -> dict[str, object]:
+        return {
+            "key": self.key,
+            "as_of": self.as_of,
+            "kind": self.kind,
+            "ticker": self.ticker,
+            "sector": self.sector,
+            "account_type": self.account_type,
+            "currency": self.currency,
+            "shares": self.shares,
+            "amount_cad": self.amount_cad,
+            "reason": self.reason,
+            "explainer": self.explainer,
+            "warnings": list(self.warnings),
+            "rules_version": self.rules_version,
+        }
+
+
+def make_key(
+    as_of: str, kind: str, subject: str | None, account_type: str | None
+) -> str:
+    return f"{as_of}|{kind}|{subject}|{account_type}"
+
+
+def book_total_cad(lines: list[BookLine], cash_cad: float) -> float:
+    return sum(ln.market_value_cad for ln in lines) + cash_cad
+
+
+def ticker_weights(lines: list[BookLine], cash_cad: float) -> dict[str, float]:
+    total = book_total_cad(lines, cash_cad)
+    if total <= 0:
+        return {}
+    out: dict[str, float] = {}
+    for ln in lines:
+        out[ln.ticker] = out.get(ln.ticker, 0.0) + ln.market_value_cad / total
+    return out
+
+
+def sector_weights(lines: list[BookLine], cash_cad: float) -> dict[str, float]:
+    total = book_total_cad(lines, cash_cad)
+    if total <= 0:
+        return {}
+    out: dict[str, float] = {}
+    for ln in lines:
+        if ln.is_fund:
+            continue
+        out[ln.sector] = out.get(ln.sector, 0.0) + ln.market_value_cad / total
+    return out
+
+
+def _account_rank(account_type: str) -> int:
+    try:
+        return ACCOUNT_ORDER.index(account_type)
+    except ValueError:
+        return len(ACCOUNT_ORDER)
+
+
+def _floor4(x: float) -> float:
+    return math.floor(x * 10_000 + _EPS) / 10_000
+
+
+def _split_trim(
+    ticker: str,
+    amount_cad: float,
+    lines: list[BookLine],
+    *,
+    as_of: str,
+    sector: str | None,
+    reason: str,
+    explainer: str,
+    fractional: bool,
+) -> list[AdviceItem]:
+    """Take amount_cad of ticker from accounts in ACCOUNT_ORDER, never above holdings."""
+    held: dict[str, tuple[float, float, str]] = {}  # account -> qty, mv, currency
+    for ln in lines:
+        if ln.ticker != ticker or ln.quantity <= 0 or ln.market_value_cad <= 0:
+            continue
+        q, mv, cur = held.get(ln.account_type, (0.0, 0.0, ln.currency))
+        held[ln.account_type] = (q + ln.quantity, mv + ln.market_value_cad, cur)
+    order = sorted(held, key=lambda a: (_account_rank(a), -held[a][1], a))
+    items: list[AdviceItem] = []
+    remaining = amount_cad
+    for acct in order:
+        if remaining <= _EPS:
+            break
+        qty, mv, cur = held[acct]
+        take = min(remaining, mv)
+        remaining -= take
+        pps = mv / qty
+        raw = min(take / pps, qty)
+        if fractional:
+            shares = min(_floor4(raw), qty)
+            amount = take
+        else:
+            shares = float(math.floor(raw + _EPS))
+            shares = min(shares, float(math.floor(qty)))
+            amount = shares * pps
+        if shares <= 0:
+            continue
+        warnings = ("superficial_loss_check",) if acct == "Non-registered" else ()
+        items.append(
+            AdviceItem(
+                key=make_key(as_of, "trim", ticker, acct),
+                as_of=as_of,
+                kind="trim",
+                ticker=ticker,
+                sector=sector,
+                account_type=acct,
+                currency=cur,
+                shares=shares,
+                amount_cad=amount,
+                reason=reason,
+                explainer=explainer,
+                warnings=warnings,
+                rules_version=RULES_VERSION,
+            )
+        )
+    return items
+
+
+def concentration_advice(
+    lines: list[BookLine],
+    cash_cad: float,
+    as_of: str,
+    blocked: frozenset[str],
+    fractional: bool = True,
+) -> list[AdviceItem]:
+    total = book_total_cad(lines, cash_cad)
+    if total <= 0:
+        return []
+    items: list[AdviceItem] = []
+
+    # Stock rule (funds are diversified and never raise stock items).
+    stock_mv: dict[str, float] = {}
+    stock_sector: dict[str, str] = {}
+    for ln in lines:
+        if ln.is_fund:
+            continue
+        stock_mv[ln.ticker] = stock_mv.get(ln.ticker, 0.0) + ln.market_value_cad
+        stock_sector[ln.ticker] = ln.sector
+    trimmed: dict[str, float] = {}  # ticker -> CAD trimmed by stock rule
+    for ticker in sorted(stock_mv):
+        w = stock_mv[ticker] / total
+        if w >= STOCK_SOFT - _EPS:
+            items.append(
+                AdviceItem(
+                    key=make_key(as_of, "stop_adding", ticker, None),
+                    as_of=as_of,
+                    kind="stop_adding",
+                    ticker=ticker,
+                    sector=None,
+                    account_type=None,
+                    currency=None,
+                    shares=None,
+                    amount_cad=None,
+                    reason=f"{ticker} is {w:.1%} of the book (soft limit {STOCK_SOFT:.0%}); stop adding.",
+                    explainer="concentration",
+                    warnings=(),
+                    rules_version=RULES_VERSION,
+                )
+            )
+        if w > STOCK_HARD + _EPS and ticker not in blocked:
+            amount = (w - STOCK_HARD) * total * TRIM_FRACTION
+            trims = _split_trim(
+                ticker,
+                amount,
+                lines,
+                as_of=as_of,
+                sector=None,
+                reason=(
+                    f"{ticker} is {w:.1%} of the book (hard limit {STOCK_HARD:.0%}); "
+                    "trim one third of the excess."
+                ),
+                explainer="concentration",
+                fractional=fractional,
+            )
+            items.extend(trims)
+            trimmed[ticker] = sum(t.amount_cad or 0.0 for t in trims)
+
+    # Sector rule (stocks with a known sector; funds and Unknown excluded).
+    sector_mv: dict[str, float] = {}
+    for ticker, mv in stock_mv.items():
+        sec = stock_sector[ticker]
+        if sec == "Unknown":
+            continue
+        sector_mv[sec] = sector_mv.get(sec, 0.0) + mv
+    for sec in sorted(sector_mv):
+        w = sector_mv[sec] / total
+        if w >= SECTOR_SOFT - _EPS:
+            items.append(
+                AdviceItem(
+                    key=make_key(as_of, "stop_adding", sec, None),
+                    as_of=as_of,
+                    kind="stop_adding",
+                    ticker=None,
+                    sector=sec,
+                    account_type=None,
+                    currency=None,
+                    shares=None,
+                    amount_cad=None,
+                    reason=f"{sec} is {w:.1%} of the book (soft limit {SECTOR_SOFT:.0%}); stop adding.",
+                    explainer="sector_concentration",
+                    warnings=(),
+                    rules_version=RULES_VERSION,
+                )
+            )
+        after = (
+            sector_mv[sec]
+            - sum(trimmed.get(t, 0.0) for t in stock_mv if stock_sector[t] == sec)
+        ) / total
+        if after <= SECTOR_HARD + _EPS:
+            continue
+        need = (after - SECTOR_HARD) * total * TRIM_FRACTION
+        names = sorted(
+            (
+                t
+                for t in stock_mv
+                if stock_sector[t] == sec and t not in trimmed and t not in blocked
+            ),
+            key=lambda t: (-stock_mv[t], t),
+        )
+        for ticker in names:
+            if need <= _EPS:
+                break
+            take = min(need, stock_mv[ticker])
+            trims = _split_trim(
+                ticker,
+                take,
+                lines,
+                as_of=as_of,
+                sector=sec,
+                reason=(
+                    f"{sec} is {after:.1%} of the book (hard limit {SECTOR_HARD:.0%}); "
+                    f"trim one third of the excess, largest names first ({ticker})."
+                ),
+                explainer="sector_concentration",
+                fractional=fractional,
+            )
+            items.extend(trims)
+            need -= take
+
+    kind_rank = {"trim": 0, "stop_adding": 1}
+    items.sort(
+        key=lambda i: (
+            kind_rank.get(i.kind, 9),
+            i.ticker or i.sector or "",
+            _account_rank(i.account_type or ""),
+        )
+    )
+    return items
