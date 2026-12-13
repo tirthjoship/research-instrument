@@ -4,7 +4,7 @@ Some CLI tests invoke the click entrypoint, which loads the project-root .env
 (application.dotenv_loader) into os.environ — that would leak a real
 GEMINI_API_KEY into the in-process environment for subsequent tests and let them
 make live API calls. Project rule: tests must never hit real APIs. This
-autouse fixture strips live API keys before every test so summarizer selection
+autouse fixture strips live API keys (and git hook variables) before every test so summarizer selection
 deterministically uses the offline template path unless a test sets its own key.
 """
 
@@ -22,9 +22,32 @@ _LIVE_API_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
 _LIVE_API_KEY_FALLBACKS = tuple(f"GEMINI_API_KEY_{n}" for n in range(2, 6))
 
 
+# Repo-local variables git exports to hooks (`git rev-parse --local-env-vars`).
+# The pre-push hook runs this suite; left in place, they point every test's
+# `git -C <tmp repo>` at the real checkout, rewriting its index and branches.
+_GIT_REPO_ENV = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+)
+
+
 @pytest.fixture(autouse=True)
-def _strip_live_api_keys(monkeypatch: pytest.MonkeyPatch) -> None:
-    for key in _LIVE_API_KEYS + _LIVE_API_KEY_FALLBACKS:
+def _isolate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Strip live API keys and git hook variables before every test."""
+    for key in _LIVE_API_KEYS + _LIVE_API_KEY_FALLBACKS + _GIT_REPO_ENV:
         monkeypatch.delenv(key, raising=False)
 
 

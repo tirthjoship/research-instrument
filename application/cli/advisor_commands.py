@@ -12,7 +12,9 @@ from application.advise_use_case import AdviceReport, AdviseUseCase, load_explai
 from application.advisor_inputs import (
     holdings_date,
     load_cash,
+    load_export_cash,
     load_tier_overrides,
+    merge_cash,
     newest_holdings_file,
 )
 from application.advisor_ledger import (
@@ -146,7 +148,12 @@ def _print_report(report: AdviceReport, titles: dict[str, str]) -> None:
 
 @cli.command("advise")
 @click.option("--holdings", default=None, help="Broker CSV (default: newest export)")
-@click.option("--cash", default="data/personal/cash.yml", show_default=True)
+@click.option(
+    "--cash",
+    default="data/personal/cash.yml",
+    show_default=True,
+    help="Optional; overrides the export's cash per account and currency",
+)
 @click.option("--tiers", default="data/personal/tiers.yml", show_default=True)
 @click.option("--as-of", default=None, help="YYYY-MM-DD; overrides today and file date")
 @click.option("--whole-shares", is_flag=True, help="Floor share counts to integers")
@@ -178,7 +185,7 @@ def advise(
         raise click.ClickException(f"{tiers}: {e}") from None
     report = _advise_use_case(ledger).run(
         holdings=rows,
-        cash=load_cash(cash),
+        cash=merge_cash(load_export_cash(path), load_cash(cash)),
         overrides=overrides,
         as_of=today,
         holdings_on=holdings_date(path, as_of),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from application.holdings_reader import CURRENCY_TYPE, _get
 from domain.advisor import Tier
 
 _AS_OF = re.compile(r"As of (\d{4}-\d{2}-\d{2})")
@@ -32,6 +34,40 @@ def load_cash(path: str) -> list[CashBalance]:
         for ccy, amount in (by_ccy or {}).items():
             out.append(CashBalance(str(account), str(ccy).upper(), float(amount)))
     return out
+
+
+def load_export_cash(path: str) -> list[CashBalance]:
+    """Cash per (account, currency) from the export's CURRENCY rows."""
+    p = Path(path)
+    if not p.exists():
+        return []
+    out: list[CashBalance] = []
+    with p.open(newline="") as fh:
+        for row in csv.DictReader(fh):
+            if _get(row, "security type").upper() != CURRENCY_TYPE:
+                continue
+            raw = _get(row, "market value") or _get(row, "quantity")
+            try:
+                amount = float(raw.replace(",", ""))
+            except ValueError:
+                continue
+            if amount == 0:
+                continue
+            currency = (
+                _get(row, "market value currency") or _get(row, "symbol")
+            ).upper()
+            account = _get(row, "account type") or _get(row, "account classification")
+            out.append(CashBalance(account, currency, amount))
+    return out
+
+
+def merge_cash(
+    base: list[CashBalance], override: list[CashBalance]
+) -> list[CashBalance]:
+    """Owner-entered balances replace exported ones for the same account and currency."""
+    by_key = {(c.account_type, c.currency): c for c in override}
+    merged = [by_key.pop((c.account_type, c.currency), c) for c in base]
+    return merged + list(by_key.values())
 
 
 def load_tier_overrides(path: str) -> dict[str, Tier]:

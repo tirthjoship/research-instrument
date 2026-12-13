@@ -175,3 +175,36 @@ def test_currency_of_single_source():
 
     assert advisor_review.currency_of is currency_of
     assert holdings_reader.currency_of is currency_of
+
+
+_WS_HEADER = (
+    "Account Type,Symbol,Exchange,Security Type,Quantity,Market Price,"
+    "Market Price Currency,Book Value (CAD),Market Value,Market Value Currency\n"
+)
+
+
+def test_read_holdings_skips_currency_rows(tmp_path):
+    """Cash lines in a Wealthsimple export (Security Type CURRENCY) are cash,
+    not positions: a 'USD' row must never become the ticker USD."""
+    from application.holdings_reader import read_holdings
+
+    p = tmp_path / "h.csv"
+    p.write_text(
+        _WS_HEADER
+        + "TFSA,USD,,CURRENCY,919.3,1,USD,919.3,919.3,USD\n"
+        + "RRSP,CAD,,CURRENCY,50,1,CAD,50,50,CAD\n"
+        + "TFSA,AAPL,NASDAQ,EQUITY,2,200,USD,400,400,USD\n"
+    )
+    assert [h.ticker for h in read_holdings(str(p))] == ["AAPL"]
+
+
+def test_to_yf_does_not_double_an_existing_exchange_suffix():
+    """Some TSX rows already carry '.TO' (BCE.TO); others don't (AC)."""
+    from application.holdings_reader import _to_yf
+
+    assert _to_yf("BCE.TO", "TSX") == "BCE.TO"
+    assert _to_yf("bce.to", "XTSE") == "bce.TO"
+    assert _to_yf("AC", "TSX") == "AC.TO"
+    assert _to_yf("CTC.A", "TSX") == "CTC-A.TO"
+    assert _to_yf("ABC.V", "TSXV") == "ABC.V"
+    assert _to_yf("BRK.B", "NYSE") == "BRK-B"

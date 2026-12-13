@@ -302,3 +302,12 @@ def test_push_commits_only_ledger_files(repo: tuple[Path, Path]) -> None:
     files = _run(bare, "show", "--name-only", "--format=", "main").split()
     assert files == ["advice.jsonl"]
     assert "notes.txt" in _run(clone, "diff", "--cached", "--name-only")
+
+
+def test_git_hook_variables_do_not_reach_tests() -> None:
+    """The pre-push hook runs the suite with GIT_DIR/GIT_INDEX_FILE set; the
+    conftest fixture must remove them so tmp-repo tests can't touch the checkout."""
+    import os
+
+    for var in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
+        assert var not in os.environ
