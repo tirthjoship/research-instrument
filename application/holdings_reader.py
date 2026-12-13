@@ -38,9 +38,19 @@ def _get(row: dict[str, str], name: str) -> str:
     return ""
 
 
+_SUFFIX = {**dict.fromkeys(_TSX, ".TO"), **dict.fromkeys(_TSXV, ".V")}
+_SUFFIX.update({"NSE": ".NS", "BSE": ".BO"})
+
+CURRENCY_TYPE = "CURRENCY"
+
+
 def _to_yf(symbol: str, exchange: str) -> str:
-    base = symbol.replace(".", "-")  # class shares: BRK.B -> BRK-B
     ex = exchange.upper()
+    suffix = _SUFFIX.get(ex, "")
+    # Some exports already carry the suffix (BCE.TO); don't add it twice.
+    if suffix and symbol.upper().endswith(suffix.upper()):
+        symbol = symbol[: -len(suffix)]
+    base = symbol.replace(".", "-")  # class shares: BRK.B -> BRK-B
     if ex in _TSX:
         return f"{base}.TO"
     if ex in _TSXV:
@@ -170,7 +180,8 @@ def aggregate_holdings_by_ticker(holdings: list[Holding]) -> list[Holding]:
 
 
 def read_holdings(path: str) -> list[Holding]:
-    """Parse the CSV; skip blank-symbol / non-numeric-quantity / zero-share rows."""
+    """Parse the CSV; skip blank-symbol / non-numeric-quantity / zero-share rows
+    and cash (CURRENCY) rows."""
     if not os.path.exists(path):
         return []
     out: list[Holding] = []
@@ -185,6 +196,8 @@ def read_holdings(path: str) -> list[Holding]:
                 continue
             if shares == 0:
                 continue
+            if _get(row, "security type").upper() == CURRENCY_TYPE:
+                continue  # cash line, not a position (see load_export_cash)
             try:
                 cost = float(_get(row, "book value (cad)").replace(",", "") or 0)
             except ValueError:

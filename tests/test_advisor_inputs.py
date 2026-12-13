@@ -148,3 +148,36 @@ def test_market_cap_fetch_cache_and_none_not_cached(tmp_path: Path) -> None:
     assert calls == ["AAA", "NOPE", "NOPE"]
     again = MarketCapProvider(cache, lambda t: pytest.fail("should be cached"))
     assert again.market_cap_usd("AAA") == 5e9
+
+
+def test_load_export_cash_reads_currency_rows(tmp_path: Path) -> None:
+    from application.advisor_inputs import CashBalance, load_export_cash
+
+    p = tmp_path / "h.csv"
+    p.write_text(
+        "Account Type,Symbol,Exchange,Security Type,Quantity,Market Value,"
+        "Market Value Currency\n"
+        "TFSA,USD,,CURRENCY,919.3,919.3,USD\n"
+        'RRSP,CAD,,CURRENCY,"1,050.5","1,050.5",CAD\n'
+        "RRSP,USD,,CURRENCY,0,0,USD\n"
+        "TFSA,AAPL,NASDAQ,EQUITY,2,400,USD\n"
+        "\n"
+        "As of 2026-12-13 11:28 GMT-07:00\n"
+    )
+    assert load_export_cash(str(p)) == [
+        CashBalance("TFSA", "USD", 919.3),
+        CashBalance("RRSP", "CAD", 1050.5),
+    ]
+    assert load_export_cash(str(tmp_path / "missing.csv")) == []
+
+
+def test_merge_cash_override_replaces_same_account_and_currency() -> None:
+    from application.advisor_inputs import CashBalance, merge_cash
+
+    base = [CashBalance("TFSA", "USD", 900.0), CashBalance("RRSP", "CAD", 50.0)]
+    override = [CashBalance("TFSA", "USD", 10.0), CashBalance("FHSA", "CAD", 5.0)]
+    assert merge_cash(base, override) == [
+        CashBalance("TFSA", "USD", 10.0),
+        CashBalance("RRSP", "CAD", 50.0),
+        CashBalance("FHSA", "CAD", 5.0),
+    ]
