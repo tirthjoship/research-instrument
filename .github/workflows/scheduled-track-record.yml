@@ -1,0 +1,50 @@
+name: Scheduled track record
+
+# ADR-068: append new screen snapshots, pick outcomes and complete paper months
+# to data/track_record/, refuse to push if any committed line changed, then
+# commit. Shares the scheduled-screen concurrency group so it never races the
+# screen job's own push.
+on:
+  schedule:
+    # 23:15 UTC weekdays, after the 21:30 UTC screen job has committed.
+    - cron: "15 23 * * 1-5"
+  workflow_dispatch: {}
+
+concurrency:
+  group: scheduled-screen
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  track-record:
+    name: Update and verify track record
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+      - name: Install dependencies
+        run: uv sync --extra dev
+      - name: Update track record
+        run: uv run python -m application.cli track-record-update
+      - name: Verify append only
+        run: uv run python -m application.cli track-record-verify --ref HEAD
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/track_record/snapshots.jsonl data/track_record/pick_outcomes.jsonl data/track_record/monthly.jsonl
+          git diff --cached --quiet && exit 0
+          git commit -m "chore(data): track record update $(date -u +%F)"
+          git pull --rebase origin main
+          git push
