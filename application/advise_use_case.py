@@ -151,6 +151,7 @@ class AdviseUseCase:
                 blocked,
                 fractional,
                 self._ledger.pending_trims(),
+                self._ledger.blocked_sectors(month),
             ),
             *moonshot_limits(lines, cash_cad, as_of_s),
             *review_alerts(lines, as_of_s, review_blocked),
@@ -177,6 +178,12 @@ class AdviseUseCase:
         if stale:
             warnings.append("stale_holdings")
             items = [i for i in items if i.kind not in _ACTIONABLE_KINDS]
+        # A voided key can't be written again (the ledger dedupes by key), so the
+        # owner could not decide it: say so rather than show it silently.
+        voided = self._ledger.voided_keys()
+        warnings.extend(
+            f"voided_key_reissued:{i.key}" for i in items if i.key in voided
+        )
 
         report = AdviceReport(
             as_of=as_of_s,

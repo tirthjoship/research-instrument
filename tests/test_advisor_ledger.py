@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -311,3 +312,73 @@ def test_git_hook_variables_do_not_reach_tests() -> None:
 
     for var in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
         assert var not in os.environ
+
+
+def _sector_trim(key: str, ticker: str, sector: str, as_of: str) -> dict[str, Any]:
+    row = _advice(key, "trim", ticker, as_of)
+    row["sector"] = sector
+    return row
+
+
+def test_blocked_sectors_this_month_and_open(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    led.append(
+        "advice",
+        [
+            _sector_trim("s1", "AAA", "Tech", "2026-12-13"),
+            _advice("t1", "trim", "BBB", "2026-12-13"),  # stock rule: no sector
+            _sector_trim("s2", "CCC", "Energy", "2026-11-02"),
+        ],
+    )
+    led.record_decision("s2", "accepted", 1.0, "", date(2026, 11, 3))
+    assert led.blocked_sectors("2026-12") == frozenset({"Tech"})
+    # Next month: s1 is still open, so Tech stays blocked until decided.
+    assert led.blocked_sectors("2027-01") == frozenset({"Tech"})
+    led.record_decision("s1", "accepted", 1.0, "", date(2026, 12, 14))
+    assert led.blocked_sectors("2027-01") == frozenset()
+
+
+def test_void_closes_unblocks_and_refuses_decisions(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    led.append("advice", [_sector_trim("s1", "AAA", "Tech", "2026-12-13")])
+    led.void("s1", "duplicate sector trim from a same-day rerun", date(2026, 12, 13))
+    assert led.open_items() == []
+    assert "AAA" not in led.blocked_tickers("2026-12")
+    assert led.blocked_sectors("2026-12") == frozenset()
+    assert led.voided_keys() == {"s1"}
+    (row,) = led.read("closures")
+    assert row["reason"] == "void"
+    assert row["note"] == "duplicate sector trim from a same-day rerun"
+    with pytest.raises(ValueError, match="already decided or closed"):
+        led.record_decision("s1", "declined", None, "", date(2026, 12, 14))
+    with pytest.raises(ValueError, match="already decided or closed"):
+        led.void("s1", "again", date(2026, 12, 14))
+    with pytest.raises(ValueError, match="unknown advice key"):
+        led.void("nope", "x", date(2026, 12, 14))
+    with pytest.raises(ValueError, match="reason"):
+        led.void("s1", "  ", date(2026, 12, 14))
+
+
+def test_void_trim_also_voids_its_open_route(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    trim = _sector_trim("2026-12-13|trim|AAA|TFSA", "AAA", "Tech", "2026-12-13")
+    route = _advice(
+        "2026-12-13|route|2026-12-13|trim|AAA|TFSA", "route", "VOO", "2026-12-13"
+    )
+    led.append("advice", [trim, route])
+    rows = led.void(trim["key"], "bug", date(2026, 12, 13))
+    assert [r["advice_key"] for r in rows] == [trim["key"], route["key"]]
+    assert led.voided_keys() == {trim["key"], route["key"]}
+    assert led.open_items() == []
+
+
+def test_voided_glide_and_route_do_not_count(tmp_path: Path) -> None:
+    led = AdvisorLedger(str(tmp_path))
+    glide = _advice("2026-12-13|glide|AAA|None", "glide", "AAA", "2026-12-13")
+    route = _advice("2026-12-13|route|glide:x", "route", "VOO", "2026-12-13")
+    led.append("advice", [glide, route])
+    assert led.glide_queued("2026-12") and "glide:x" in led.routed_subjects()
+    led.void(glide["key"], "bug", date(2026, 12, 13))
+    led.void(route["key"], "bug", date(2026, 12, 13))
+    assert not led.glide_queued("2026-12")
+    assert "glide:x" not in led.routed_subjects()

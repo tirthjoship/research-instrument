@@ -455,3 +455,22 @@ def test_pending_missing_data_counted_and_retried(tmp_path: Path) -> None:
     rep = score_decisions_report(ledger, _prices(table), today)
     assert rep.written == 1
     assert rep.pending_missing_data == 0
+
+
+def test_voided_advice_is_never_scored(tmp_path: Path) -> None:
+    ledger = AdvisorLedger(str(tmp_path))
+    ledger.append(
+        "advice",
+        [
+            {
+                "key": "kv",
+                "as_of": ENGINE_DATE.date().isoformat(),
+                "kind": "trim",
+                "ticker": "AAA",
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+    ledger.void("kv", "issued by a bug", ENGINE_DATE.date())
+    today = D0.date() + timedelta(days=100)
+    assert score_decisions(ledger, _score_prices(), today) == 0  # type: ignore[arg-type]

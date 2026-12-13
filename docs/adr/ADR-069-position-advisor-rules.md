@@ -97,3 +97,11 @@ Research-card evidence for the glide queue, strategy contests, and the gate from
 ## Consequences
 
 Advice is reproducible from holdings, prices and the ledger alone. Every item has a deterministic key (`as_of|kind|ticker or sector|account_type`, and `as_of|route|subject` for routes) so reruns do not duplicate ledger rows. Known limits: purchase dates are unknown, so the superficial loss rule cannot be checked automatically; sectors depend on yfinance GICS data; market cap tiers use a cached yfinance value; route items stay open until the owner decides them.
+
+## Amendment 1 (2026-12-13): sector trim cadence and void
+
+Found on the first real run, before any advice was scored.
+
+- **Sector cadence.** A sector with a sector trim that is still open, or that was issued in the current calendar month, gets "stop adding" but no new sector trim until the next month. This matches the stock rule's blocking and the intent of "one third of the excess per month". Before this, an open sector trim was subtracted from the sector weight, and every rerun trimmed the next-largest name in the sector again.
+- **Void.** An advice row issued in error is closed with a `void` closure (`advise-void KEY --reason ...`). The row stays in the append-only ledger. A voided row is not an open item, blocks no ticker, sector, glide queue or glide route, and is never scored for the engine or the owner. Voiding a trim also voids its open route. A void needs a reason, and an item that already has a decision or closure can't be voided. Advice keys are reused within a day, so a same-day rerun that re-issues a voided key can't record it; the run warns `voided_key_reissued:KEY` (rerun on a later day).
+- **Declined or closed sector trims still count.** A sector trim that was declined, or closed because holdings changed, still blocks new sector trims for the rest of its month; an open sector trim from an earlier month blocks until it is decided.

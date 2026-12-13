@@ -293,3 +293,22 @@ def test_superficial_loss_warning_on_any_taxable_account() -> None:
     t = [i for i in _advise(only_margin) if i.kind == "trim"]
     assert t and t[0].account_type == "Margin"
     assert t[0].warnings == ("superficial_loss_check",)
+
+
+def test_sector_trimmed_this_month_gets_stop_adding_but_no_new_trim() -> None:
+    """One third of the excess per month: a sector already trimmed this month
+    gets no second trim, however far it still sits over the limit."""
+    it = [_line(f"T{i}", "TFSA", 5, qty=5) for i in range(8)]  # 0.40
+    lines = it + _filler(60, 6)
+    items = concentration_advice(
+        lines,
+        0.0,
+        AS_OF,
+        frozenset(),
+        True,
+        blocked_sectors=frozenset({"Information Technology"}),
+    )
+    assert not [i for i in items if i.kind == "trim"]
+    assert [i.sector for i in items if i.kind == "stop_adding" and i.sector] == [
+        "Information Technology"
+    ]

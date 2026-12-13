@@ -261,7 +261,10 @@ def _score_row(
 def score_decisions_report(
     ledger: AdvisorLedger, prices: PriceProvider, today: date
 ) -> ScoreReport:
-    advice = {str(r["key"]): r for r in ledger.read("advice")}
+    voided = ledger.voided_keys()
+    advice = {
+        str(r["key"]): r for r in ledger.read("advice") if str(r["key"]) not in voided
+    }
     done = {str(r["key"]) for r in ledger.read("decision_scores")}
     to_cad = _fx_to_cad(prices)
     cache: dict[str, _Series] = {}

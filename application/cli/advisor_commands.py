@@ -1,4 +1,4 @@
-"""Position advisor CLI: advise, advise-decide, advise-review, advise-score."""
+"""Position advisor CLI: advise, advise-decide, advise-void, advise-review, advise-score."""
 
 from __future__ import annotations
 
@@ -221,6 +221,23 @@ def advise_decide(
     click.echo(f"Recorded {action} for {advice_key}")
     if push:
         ledger.push(f"decision {advice_key}")
+
+
+@cli.command("advise-void")
+@click.argument("advice_key")
+@click.option("--reason", required=True, help="Why this advice was issued in error")
+@_ledger_option
+def advise_void(advice_key: str, reason: str, ledger_path: str, push: bool) -> None:
+    """Void an advice item issued in error (kept in the ledger, never scored)."""
+    ledger = _open_ledger(ledger_path)
+    try:
+        rows = ledger.void(advice_key, reason, date.today())
+    except ValueError as e:
+        raise click.ClickException(str(e)) from None
+    for row in rows:
+        click.echo(f"Voided {row['advice_key']}")
+    if push:
+        ledger.push(f"void {advice_key}")
 
 
 @cli.command("advise-review")

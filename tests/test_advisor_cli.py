@@ -341,3 +341,61 @@ def test_advise_bad_tiers_file_is_clean_error(
     )
     assert res.exit_code == 1, res.output  # type: ignore[attr-defined]
     assert "unknown tier" in res.output  # type: ignore[attr-defined]
+
+
+def test_void_records_reason_and_requires_one(ledger_dir: Path) -> None:
+    led = AdvisorLedger(str(ledger_dir))
+    led.append(
+        "advice",
+        [
+            {
+                "key": "k1",
+                "kind": "trim",
+                "ticker": "AAA",
+                "as_of": "2026-12-13",
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+    missing = CliRunner().invoke(
+        cli, ["advise-void", "k1", "--ledger", str(ledger_dir)]
+    )
+    assert missing.exit_code != 0 and "--reason" in missing.output
+    res = CliRunner().invoke(
+        cli, ["advise-void", "k1", "--reason", "bug", "--ledger", str(ledger_dir)]
+    )
+    assert res.exit_code == 0, res.output
+    assert res.output.strip() == "Voided k1"
+    assert led.voided_keys() == {"k1"}
+    again = CliRunner().invoke(
+        cli, ["advise-void", "k1", "--reason", "bug", "--ledger", str(ledger_dir)]
+    )
+    assert again.exit_code != 0 and "already decided or closed" in again.output
+
+
+def test_void_trim_reports_cascaded_route(ledger_dir: Path) -> None:
+    AdvisorLedger(str(ledger_dir)).append(
+        "advice",
+        [
+            {
+                "key": "d|trim|A|T",
+                "kind": "trim",
+                "ticker": "A",
+                "as_of": "2026-12-13",
+                "rules_version": "advisor-v1",
+            },
+            {
+                "key": "d|route|d|trim|A|T",
+                "kind": "route",
+                "ticker": "VOO",
+                "as_of": "2026-12-13",
+                "rules_version": "advisor-v1",
+            },
+        ],
+    )
+    res = CliRunner().invoke(
+        cli,
+        ["advise-void", "d|trim|A|T", "--reason", "bug", "--ledger", str(ledger_dir)],
+    )
+    assert res.exit_code == 0, res.output
+    assert res.output.splitlines() == ["Voided d|trim|A|T", "Voided d|route|d|trim|A|T"]
