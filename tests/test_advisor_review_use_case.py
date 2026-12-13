@@ -77,7 +77,12 @@ def test_tier_excess_weight_normalised_and_skips_missing_prices() -> None:
     assert out[Tier.DYNAMIC] == pytest.approx([0.175])
 
 
-def _snapshots(ledger: AdvisorLedger, dates: list[str], q: str) -> None:
+def _snapshots(
+    ledger: AdvisorLedger,
+    dates: list[str],
+    q: str = "",
+    tiers: dict[str, str] | None = None,
+) -> None:
     ledger.append(
         "book_snapshots",
         [
@@ -85,14 +90,11 @@ def _snapshots(ledger: AdvisorLedger, dates: list[str], q: str) -> None:
                 "key": d,
                 "as_of": d,
                 "weights": {"AAA": 0.5},
+                "tiers": tiers or {"AAA": "dynamic"},
                 "rules_version": "advisor-v1",
             }
             for d in dates
         ],
-    )
-    ledger.append(
-        "tier_membership",
-        [{"key": q, "as_of": dates[0], "tiers": {"AAA": "dynamic"}}],
     )
 
 
@@ -119,6 +121,7 @@ def test_quarterly_review_moves_underperformer_to_core(tmp_path: Path) -> None:
     assert len(rows) == 1
     assert rows[0]["key"] == "2026Q1"
     assert rows[0]["rules_version"] == "advisor-v1"
+    assert rows[0]["as_of"] == "2026-04-02"
     assert rows[0]["excess_means"]["dynamic"] < 0
     assert set(rows[0]["ci_lows"]) >= {"dynamic"}
 
@@ -301,3 +304,151 @@ def test_fx_applied_to_usd_return(tmp_path: Path) -> None:
     row = ledger.read("decision_scores")[0]
     # stock and VOO both up 10% in CAD from FX alone -> excess is just the cost
     assert row["excess"] == pytest.approx(-SWAP_COST)
+
+
+# ---- review: cumulative intervals, per-snapshot tiers, regain ------------
+
+
+def _two_quarter_prices() -> object:
+    return _prices(
+        {
+            "AAA": _series(lambda i: 100.0 + 2 * i, 200),
+            "BBB": _series(lambda i: 100.0 + 4 * i, 200),
+            "VOO": _series(lambda i: 100.0 + i, 200),
+            "USDCAD=X": _series(lambda i: 1.35, 200),
+        }
+    )
+
+
+Q1 = ["2026-01-05", "2026-02-02", "2026-03-02"]
+Q2 = ["2026-04-06", "2026-05-04", "2026-06-01"]
+
+
+def test_cross_boundary_interval_counted_and_quarters_counted(tmp_path: Path) -> None:
+    ledger = AdvisorLedger(str(tmp_path))
+    _snapshots(ledger, Q1 + Q2)
+    run_quarterly_review(
+        ledger, _two_quarter_prices(), "2026Q2", today=date(2026, 7, 2)  # type: ignore[arg-type]
+    )
+    row = ledger.read("tier_reviews")[0]
+    # 5 consecutive pairs, incl. 03-02 -> 04-06 across the boundary
+    assert row["quarters"]["dynamic"] == 2
+    prices = _two_quarter_prices()
+    pts = [date.fromisoformat(d) for d in Q1 + Q2]
+    idx = [(p - D0.date()).days for p in pts]
+    exs = [
+        ((100 + 2 * b) / (100 + 2 * a) - 1) - ((100 + b) / (100 + a) - 1)
+        for a, b in zip(idx, idx[1:])
+    ]
+    assert row["excess_means"]["dynamic"] == pytest.approx(sum(exs) / 5)
+    assert prices is not None
+
+
+def test_mid_quarter_added_ticker_contributes(tmp_path: Path) -> None:
+    ledger = AdvisorLedger(str(tmp_path))
+    ledger.append(
+        "book_snapshots",
+        [
+            {
+                "key": "2026-01-05",
+                "as_of": "2026-01-05",
+                "weights": {"AAA": 0.5},
+                "tiers": {"AAA": "dynamic"},
+            },
+            {
+                "key": "2026-02-02",
+                "as_of": "2026-02-02",
+                "weights": {"AAA": 0.5, "BBB": 0.1},
+                "tiers": {"AAA": "dynamic", "BBB": "moonshot"},
+            },
+            {
+                "key": "2026-03-02",
+                "as_of": "2026-03-02",
+                "weights": {},
+                "tiers": {},
+            },
+        ],
+    )
+    run_quarterly_review(
+        ledger, _two_quarter_prices(), "2026Q1", today=date(2026, 4, 2)  # type: ignore[arg-type]
+    )
+    row = ledger.read("tier_reviews")[0]
+    assert "moonshot" in row["excess_means"]
+    assert row["quarters"]["moonshot"] == 1
+    assert row["quarters"]["dynamic"] == 1
+
+
+def test_regain_end_to_end_after_two_quarters(tmp_path: Path) -> None:
+    ledger = AdvisorLedger(str(tmp_path))
+    ledger.append(
+        "tier_reviews",
+        [
+            {
+                "key": "2025Q4",
+                "targets": {"core": 0.40, "dynamic": 0.40, "moonshot": 0.20},
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+    _snapshots(ledger, Q1 + Q2)
+    targets = run_quarterly_review(
+        ledger, _two_quarter_prices(), "2026Q2", today=date(2026, 7, 2)  # type: ignore[arg-type]
+    )
+    assert targets["dynamic"] == pytest.approx(0.50)
+    assert targets["core"] == pytest.approx(0.30)
+    assert ledger.read("tier_reviews")[-1]["ci_lows"]["dynamic"] > 0
+
+
+def test_no_regain_with_one_quarter_of_data(tmp_path: Path) -> None:
+    ledger = AdvisorLedger(str(tmp_path))
+    ledger.append(
+        "tier_reviews",
+        [
+            {
+                "key": "2025Q4",
+                "targets": {"core": 0.40, "dynamic": 0.40, "moonshot": 0.20},
+                "rules_version": "advisor-v1",
+            }
+        ],
+    )
+    _snapshots(ledger, Q1)
+    targets = run_quarterly_review(
+        ledger, _two_quarter_prices(), "2026Q1", today=date(2026, 4, 2)  # type: ignore[arg-type]
+    )
+    assert targets["dynamic"] == pytest.approx(0.40)
+    assert ledger.read("tier_reviews")[-1]["quarters"]["dynamic"] == 1
+
+
+# ---- scoring: route excluded, pending data -------------------------------
+
+
+def test_route_decision_not_scored(tmp_path: Path) -> None:
+    ledger = AdvisorLedger(str(tmp_path))
+    ledger.append(
+        "advice",
+        [{"key": "r1", "as_of": "2026-01-06", "kind": "route", "ticker": "VOO"}],
+    )
+    ledger.record_decision("r1", "accepted", 1.0, "", date(2026, 1, 7))
+    n = score_decisions(ledger, _score_prices(), D0.date() + timedelta(days=90))  # type: ignore[arg-type]
+    assert n == 0
+    assert ledger.read("decision_scores") == []
+
+
+def test_pending_missing_data_counted_and_retried(tmp_path: Path) -> None:
+    ledger = AdvisorLedger(str(tmp_path))
+    ledger.append(
+        "advice",
+        [{"key": "u1", "as_of": "2026-01-06", "kind": "trim", "ticker": "AAA"}],
+    )
+    table = {
+        "AAA": _series(lambda i: 100.0),
+        "USDCAD=X": _series(lambda i: 1.35),
+    }
+    today = D0.date() + timedelta(days=60)
+    rep = score_decisions_report(ledger, _prices(table), today)  # no VOO series
+    assert rep.written == 0
+    assert rep.pending_missing_data == 1  # only the 21-session horizon has elapsed
+    table["VOO"] = _series(lambda i: 100.0)
+    rep = score_decisions_report(ledger, _prices(table), today)
+    assert rep.written == 1
+    assert rep.pending_missing_data == 0

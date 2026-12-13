@@ -90,14 +90,18 @@ def _cad_return(
     return p1 / p0 - 1
 
 
-def tier_excess_series(
+def _tier_intervals(
     snapshots: list[dict[str, Any]],
     membership: dict[str, str],
     prices: PriceProvider,
     to_cad: ToCad,
-) -> dict[Tier, list[float]]:
-    """Per tier, for consecutive snapshots: weight-normalised CAD return minus VOO's."""
-    out: dict[Tier, list[float]] = {t: [] for t in Tier}
+) -> list[tuple[date, Tier, float]]:
+    """(interval end date, tier, excess) for each consecutive snapshot pair.
+
+    Tiers come from the earlier snapshot's own stored per-ticker tiers; the
+    `membership` argument is only a fallback for snapshots without them.
+    """
+    out: list[tuple[date, Tier, float]] = []
     snaps = sorted(snapshots, key=lambda s: str(s["as_of"]))
     cache: dict[str, _Series] = {}
 
@@ -112,10 +116,11 @@ def tier_excess_series(
         bench = _cad_return(series(BENCHMARK), BENCHMARK, d0, d1, to_cad)
         if bench is None:
             continue
+        tiers = dict(prev.get("tiers") or membership)
         weighted: dict[Tier, float] = {t: 0.0 for t in Tier}
         total: dict[Tier, float] = {t: 0.0 for t in Tier}
         for ticker, w in dict(prev.get("weights", {})).items():
-            tier_name = membership.get(ticker)
+            tier_name = tiers.get(ticker)
             if tier_name is None or w <= 0:
                 continue
             ret = _cad_return(series(ticker), ticker, d0, d1, to_cad)
@@ -126,7 +131,24 @@ def tier_excess_series(
             total[tier] += w
         for tier in Tier:
             if total[tier] > 0:
-                out[tier].append(weighted[tier] / total[tier] - bench)
+                out.append((d1, tier, weighted[tier] / total[tier] - bench))
+    return out
+
+
+def tier_excess_series(
+    snapshots: list[dict[str, Any]],
+    membership: dict[str, str],
+    prices: PriceProvider,
+    to_cad: ToCad,
+) -> dict[Tier, list[float]]:
+    """Per tier, for consecutive snapshots: weight-normalised CAD return minus VOO's.
+
+    No swap cost is subtracted: tiers are held, not traded, so costs apply only
+    in decision scoring.
+    """
+    out: dict[Tier, list[float]] = {t: [] for t in Tier}
+    for _end, tier, ex in _tier_intervals(snapshots, membership, prices, to_cad):
+        out[tier].append(ex)
     return out
 
 
@@ -160,24 +182,17 @@ def run_quarterly_review(
         current = {Tier(k): float(v) for k, v in reviews[-1]["targets"].items()}
 
     to_cad = _fx_to_cad(prices)
-    snaps_by_q: dict[str, list[dict[str, Any]]] = {}
-    for s in ledger.read("book_snapshots"):
-        qk = quarter_key(date.fromisoformat(str(s["as_of"])))
-        if qk <= quarter:
-            snaps_by_q.setdefault(qk, []).append(s)
-    members = {str(r["key"]): r for r in ledger.read("tier_membership")}
-
+    snaps = [
+        sn
+        for sn in ledger.read("book_snapshots")
+        if date.fromisoformat(str(sn["as_of"])) <= end
+    ]
     excess: dict[Tier, list[float]] = {t: [] for t in Tier}
-    quarters: dict[Tier, int] = {t: 0 for t in Tier}
-    for qk in sorted(snaps_by_q):
-        row = members.get(qk)
-        if row is None:
-            continue
-        per_q = tier_excess_series(snaps_by_q[qk], dict(row["tiers"]), prices, to_cad)
-        for tier, vals in per_q.items():
-            if vals:
-                excess[tier].extend(vals)
-                quarters[tier] += 1
+    seen: dict[Tier, set[str]] = {t: set() for t in Tier}
+    for d1, tier, ex in _tier_intervals(snaps, {}, prices, to_cad):
+        excess[tier].append(ex)
+        seen[tier].add(quarter_key(d1))
+    quarters = {t: len(seen[t]) for t in Tier}
 
     new = review_tiers(excess, quarters, current)
     means = {t.value: sum(v) / len(v) for t, v in excess.items() if v}
@@ -192,6 +207,8 @@ def run_quarterly_review(
         [
             {
                 "key": quarter,
+                "as_of": (today or date.today()).isoformat(),
+                "quarters": {t.value: n for t, n in quarters.items()},
                 "targets": targets,
                 "excess_means": means,
                 "ci_lows": ci_lows,
@@ -206,6 +223,7 @@ def run_quarterly_review(
 class ScoreReport:
     written: int
     skipped: int  # rows not scorable (out-of-scope currency)
+    pending_missing_data: int = 0  # horizon elapsed but price/FX data missing
 
 
 def _score_row(
@@ -219,7 +237,9 @@ def _score_row(
     prices: PriceProvider,
     to_cad: ToCad,
     cache: dict[str, _Series],
-) -> dict[str, Any] | None:
+) -> tuple[dict[str, Any] | None, bool]:
+    """(row, pending): pending means the horizon elapsed but data is missing."""
+
     def series(t: str) -> _Series:
         if t not in cache:
             cache[t] = _Series(prices(t))
@@ -228,14 +248,14 @@ def _score_row(
     stock = series(ticker)
     after = [d for d in stock.dates if on < d <= today]
     if len(after) < horizon:
-        return None
+        return None, False
     end = after[horizon - 1]
     core = CORE_BUY[currency_of(ticker)]
     stock_ret = _cad_return(stock, ticker, on, end, to_cad)
     core_ret = _cad_return(series(core), core, on, end, to_cad)
     if stock_ret is None or core_ret is None:
-        return None
-    return {
+        return None, True
+    row: dict[str, Any] = {
         "key": f"{advice_key}|{who}|{horizon}",
         "advice_key": advice_key,
         "who": who,
@@ -249,6 +269,7 @@ def _score_row(
         "excess": decision_excess(sold, stock_ret, core_ret),
         "rules_version": RULES_VERSION,
     }
+    return row, False
 
 
 def score_decisions_report(
@@ -273,7 +294,7 @@ def score_decisions_report(
             )
     for d in ledger.read("decisions"):
         src = advice.get(str(d["advice_key"]))
-        if src is None or not src.get("ticker"):
+        if src is None or not src.get("ticker") or src.get("kind") not in _ENGINE_KINDS:
             continue
         sold = str(d["action"]) in _SOLD_ACTIONS
         jobs.append(
@@ -287,6 +308,7 @@ def score_decisions_report(
         )
     rows: list[dict[str, Any]] = []
     skipped = 0
+    pending = 0
     for key, who, on, sold, ticker in jobs:
         if currency_of(ticker) == "INR":
             skipped += 1
@@ -294,13 +316,14 @@ def score_decisions_report(
         for h in HORIZONS:
             if f"{key}|{who}|{h}" in done:
                 continue
-            row = _score_row(
+            row, missing = _score_row(
                 key, who, on, sold, ticker, h, today, prices, to_cad, cache
             )
             if row is not None:
                 rows.append(row)
+            pending += int(missing)
     written = ledger.append("decision_scores", rows) if rows else 0
-    return ScoreReport(written=written, skipped=skipped)
+    return ScoreReport(written=written, skipped=skipped, pending_missing_data=pending)
 
 
 def score_decisions(ledger: AdvisorLedger, prices: PriceProvider, today: date) -> int:
