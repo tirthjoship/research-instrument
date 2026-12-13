@@ -1,0 +1,160 @@
+concentration:
+  title: Single-stock concentration
+  what: >-
+    No one stock should carry too much of the whole book. The advisor stops
+    adding at 10% and proposes trimming a third of the excess above 20%.
+  evidence: >-
+    Bessembinder (2018, Journal of Financial Economics, "Do stocks outperform
+    Treasury bills?") found that most individual US stocks earned less than
+    one-month Treasury bills over their lifetimes, and that a small share of
+    stocks produced most of the net wealth created. A single holding is
+    therefore a bet that you hold one of the rare big winners, and returns
+    across single stocks are widely dispersed. Capping any one name limits how
+    much one bad outcome can cost.
+  sources:
+    - "Bessembinder, H. (2018). Do stocks outperform Treasury bills? Journal of Financial Economics 129(3), 440-457."
+  typical_action: >-
+    People usually sell about a third of the excess, in the account where the
+    sale costs the least tax, and move the cash into broader holdings. In a
+    taxable account, check the superficial loss rule before selling at a loss.
+sector_concentration:
+  title: Sector concentration
+  what: >-
+    Several stocks in one sector tend to move together, so the sector is
+    treated as a position of its own. The advisor stops adding at 20% and
+    proposes trimming a third of the excess above 35%.
+  evidence: >-
+    Stocks in the same sector share demand, regulation, and input-cost
+    drivers, so their losses tend to arrive together. A book can look spread
+    across many tickers and still behave like one bet. Bessembinder (2018)
+    shows how uneven single-stock outcomes are, which is why limits sit at
+    the group level as well as the name level.
+  sources:
+    - "Bessembinder, H. (2018). Do stocks outperform Treasury bills? Journal of Financial Economics 129(3), 440-457."
+  typical_action: >-
+    People usually trim the largest names in the sector first and spread the
+    proceeds across other sectors or a broad index fund.
+tier_route:
+  title: Routing sale proceeds
+  what: >-
+    Cash from a trim goes to the tier furthest below its target (core 30%,
+    dynamic 50%, moonshot 20%). Core money buys VOO for US dollars and VFV.TO
+    for Canadian dollars, with no currency conversion.
+  evidence: >-
+    A fixed target mix gives each sale a default destination, so proceeds are
+    not left idle or put back into the position just trimmed. Staying in the
+    same currency avoids conversion spreads, which are a real cost on small
+    trades. Broad index funds hold many companies, which addresses the
+    dispersion problem described in Bessembinder (2018).
+  sources:
+    - "Bessembinder, H. (2018). Do stocks outperform Treasury bills? Journal of Financial Economics 129(3), 440-457."
+    - "This repo's ADR-069 (position advisor rules)."
+  typical_action: >-
+    People usually buy the suggested fund in the same account the sale came
+    from. This is a suggestion to review, and the decision is yours.
+glide:
+  title: Glide-path review queue
+  what: >-
+    While the core tier is below its 30% target, up to two flagged non-core
+    holdings are queued each month as candidates to fund it.
+  evidence: >-
+    Moving toward a target mix slowly, a few names at a time, avoids making a
+    large set of changes on one day and spreads the tax and timing cost. The
+    candidates are chosen from holdings whose trend rules already show a TRIM
+    or REVIEW verdict, ranked by weakest relative strength against the
+    benchmark.
+  sources:
+    - "This repo's ADR-069 (position advisor rules)."
+    - "This repo's ADR-046 (trend-rule backtest result)."
+  typical_action: >-
+    This is a REVIEW, not a sell signal. People usually look at why the name
+    is flagged, then either sell part of it or decline and keep it.
+risk_trim:
+  title: Risk verdict TRIM
+  what: >-
+    The holding's trend and volatility rules have graded it TRIM, which
+    means its risk looks high for its size right now.
+  evidence: >-
+    The rule set is built on trend-following ideas such as Faber (2007, "A
+    Quantitative Approach to Tactical Asset Allocation"), which found that
+    staying out of assets trading below their 10-month average reduced
+    drawdowns. This repo's ADR-046 backtest found the same pattern for its
+    rules: smaller drawdowns, with no clear gain in Sharpe ratio. TRIM
+    manages position size and is not a forecast that the price will fall.
+  sources:
+    - "Faber, M. (2007). A Quantitative Approach to Tactical Asset Allocation. Journal of Wealth Management 9(4), 69-79."
+    - "This repo's ADR-046 (trend-rule backtest result)."
+  typical_action: >-
+    This is a REVIEW, not a sell signal. People usually reduce the position
+    partly, or tighten their own exit point, rather than selling all of it.
+trend_break:
+  title: Trend break
+  what: >-
+    The price has closed below its long-term trend line, and the rules grade
+    the holding TRIM.
+  evidence: >-
+    Faber (2007, "A Quantitative Approach to Tactical Asset Allocation")
+    showed that a simple moving-average filter across asset classes cut
+    drawdowns while keeping returns near buy-and-hold. This repo's ADR-046
+    result matches that: the rule cuts drawdown, but shows no Sharpe-ratio
+    edge. It is a risk-control tool and not a return booster.
+  sources:
+    - "Faber, M. (2007). A Quantitative Approach to Tactical Asset Allocation. Journal of Wealth Management 9(4), 69-79."
+    - "This repo's ADR-046 (trend-rule backtest result)."
+  typical_action: >-
+    This is a REVIEW, not a sell signal. People usually decide whether the
+    reason they bought still holds, and trim if it does not.
+disposition_risk:
+  title: Disposition risk
+  what: >-
+    The holding is below its trend and also below your cost. Investors tend
+    to hold such positions too long to avoid locking in a loss.
+  evidence: >-
+    Shefrin and Statman (1985, Journal of Finance) described the
+    disposition effect, a tendency to sell winners too early and hold losers
+    too long. Odean (1998, Journal of Finance, "Are investors reluctant to
+    realize their losses?") found it in the trading records of individual
+    brokerage accounts, where winners were sold at a higher rate than losers.
+    Tax losses in a taxable account can make selling the loser more
+    attractive than it feels.
+  sources:
+    - "Shefrin, H. and Statman, M. (1985). The disposition to sell winners too early and ride losers too long. Journal of Finance 40(3), 777-790."
+    - "Odean, T. (1998). Are investors reluctant to realize their losses? Journal of Finance 53(5), 1775-1798."
+  typical_action: >-
+    This is a REVIEW, not a sell signal. People usually ask whether they
+    would buy the name today at this price, and sell if the answer is no.
+winner_past_stop:
+  title: Winner past its stop
+  what: >-
+    The holding is still above your cost but has fallen through its trailing
+    stop, a level set from its recent high and volatility.
+  evidence: >-
+    The disposition effect (Shefrin and Statman 1985, Journal of Finance)
+    covers the opposite error as well: investors can feel loss aversion once
+    a gain starts to shrink. A trailing stop gives a rule agreed in advance,
+    so the decision is not made in the moment. This repo's ADR-046 found
+    trend rules cut drawdown without a Sharpe-ratio edge, so this is about
+    protecting gains and not about adding return.
+  sources:
+    - "Shefrin, H. and Statman, M. (1985). The disposition to sell winners too early and ride losers too long. Journal of Finance 40(3), 777-790."
+    - "This repo's ADR-046 (trend-rule backtest result)."
+  typical_action: >-
+    This is a REVIEW, not a sell signal. People usually take partial profit
+    and keep a smaller position.
+moonshot_limit:
+  title: Moonshot limits
+  what: >-
+    Small, high-risk holdings are capped at 3% of the book per name and 20%
+    for the whole moonshot tier. At or above a cap, the advisor says to stop
+    adding.
+  evidence: >-
+    Bessembinder (2018, Journal of Financial Economics) found that a small
+    share of stocks produce most of the long-run gains, and most stocks do
+    not. Small speculative holdings fit that pattern: a few may pay off and
+    many will not. Per-name and tier caps keep the cost of the misses small
+    enough to survive.
+  sources:
+    - "Bessembinder, H. (2018). Do stocks outperform Treasury bills? Journal of Financial Economics 129(3), 440-457."
+  typical_action: >-
+    People usually stop adding and let a winner run past the cap rather than
+    sell it, then fund new ideas from other money.

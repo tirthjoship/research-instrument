@@ -1,0 +1,259 @@
+"""Weekly advisor: build the book, apply the rules, write the private ledger."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import Any, Protocol
+
+import yaml
+
+from application.advisor_inputs import CashBalance
+from application.advisor_ledger import AdvisorLedger
+from application.holdings_reader import Holding
+from application.holdings_risk import HoldingsRiskAssessmentUseCase
+from domain.advisor import (
+    RULES_VERSION,
+    STALE_DAYS,
+    TIER_TARGETS,
+    AdviceItem,
+    BookLine,
+    Tier,
+    book_total_cad,
+    classify_tier,
+    concentration_advice,
+    glide_queue,
+    moonshot_limits,
+    review_alerts,
+    route_proceeds,
+    sector_weights,
+    ticker_weights,
+    tier_weights,
+)
+from domain.advisor_review import quarter_key
+
+_FUND_TYPE = "EXCHANGE_TRADED_FUND"
+_LOOKBACK_DAYS = 400
+_ACTIONABLE_KINDS = frozenset({"trim", "route", "glide"})
+
+
+class _SectorLookup(Protocol):
+    def sector(self, ticker: str) -> str: ...
+
+
+class _CapLookup(Protocol):
+    def market_cap_usd(self, ticker: str) -> float | None: ...
+
+
+@dataclass(frozen=True)
+class AdviceReport:
+    as_of: str
+    holdings_date: str
+    stale: bool
+    items: tuple[AdviceItem, ...]
+    ticker_weights: dict[str, float]
+    sector_weights: dict[str, float]
+    tier_weights: dict[Tier, float]
+    warnings: tuple[str, ...]
+
+
+def load_explainers(
+    path: str = "config/advisor_explainers.yaml",
+) -> dict[str, dict[str, object]]:
+    with open(path) as fh:
+        data = yaml.safe_load(fh) or {}
+    return {str(k): dict(v) for k, v in data.items()}
+
+
+class AdviseUseCase:
+    def __init__(
+        self,
+        risk: HoldingsRiskAssessmentUseCase,
+        sectors: _SectorLookup,
+        caps: _CapLookup,
+        ledger: AdvisorLedger,
+        usdcad: Callable[[], float | None],
+    ) -> None:
+        self._risk = risk
+        self._sectors = sectors
+        self._caps = caps
+        self._ledger = ledger
+        self._usdcad = usdcad
+
+    def run(
+        self,
+        holdings: list[Holding],
+        cash: list[CashBalance],
+        overrides: dict[str, Tier],
+        as_of: date,
+        holdings_on: date,
+        fractional: bool = True,
+    ) -> AdviceReport:
+        as_of_s = as_of.isoformat()
+        warnings: list[str] = []
+        lines, qty = self._build_lines(holdings, overrides, as_of, warnings)
+        cash_cad = self._cash_cad(cash, warnings)
+        stale = (as_of - holdings_on).days > STALE_DAYS
+
+        if not stale:
+            self._close_changed(qty, as_of_s)
+        month = as_of_s[:7]
+        blocked = self._ledger.blocked_tickers(month)
+        items = [
+            *concentration_advice(lines, cash_cad, as_of_s, blocked, fractional),
+            *moonshot_limits(lines, cash_cad, as_of_s),
+            *review_alerts(lines, as_of_s, blocked),
+            *glide_queue(
+                lines, cash_cad, as_of_s, blocked, self._ledger.glide_queued(month)
+            ),
+        ]
+        weights = tier_weights(lines, cash_cad)
+        routes = [
+            route_proceeds(
+                i.amount_cad or 0.0,
+                i.currency or "CAD",
+                i.account_type or "",
+                weights,
+                TIER_TARGETS,
+                as_of_s,
+                i.key,
+            )
+            for i in items
+            if i.kind == "trim"
+        ]
+        items.extend(routes)
+        if stale:
+            warnings.append("stale_holdings")
+            items = [i for i in items if i.kind not in _ACTIONABLE_KINDS]
+
+        report = AdviceReport(
+            as_of=as_of_s,
+            holdings_date=holdings_on.isoformat(),
+            stale=stale,
+            items=tuple(items),
+            ticker_weights=ticker_weights(lines, cash_cad),
+            sector_weights=sector_weights(lines, cash_cad),
+            tier_weights=weights,
+            warnings=tuple(warnings),
+        )
+        if not stale:
+            self._write(report, lines, qty, cash_cad, as_of)
+        return report
+
+    def _build_lines(
+        self,
+        holdings: list[Holding],
+        overrides: dict[str, Tier],
+        as_of: date,
+        warnings: list[str],
+    ) -> tuple[list[BookLine], dict[tuple[str, str], float]]:
+        end = datetime.combine(as_of, time.max)
+        result = self._risk.execute(holdings, end - timedelta(days=_LOOKBACK_DAYS), end)
+        positions = result["positions"]
+        if len(positions) != len(holdings):
+            raise ValueError("risk assessment returned a different number of positions")
+        lines: list[BookLine] = []
+        qty: dict[tuple[str, str], float] = {}
+        for h, p in zip(holdings, positions):
+            if p.ticker != h.ticker:
+                raise ValueError(f"position/holding mismatch: {p.ticker} vs {h.ticker}")
+            k = (h.ticker, h.account_type)
+            qty[k] = qty.get(k, 0.0) + h.shares
+            if p.market_value_cad is None:
+                warnings.append(f"no_value:{h.ticker}:{h.account_type}")
+                continue
+            is_fund = h.security_type == _FUND_TYPE
+            cap = None if is_fund else self._caps.market_cap_usd(h.ticker)
+            lines.append(
+                BookLine(
+                    ticker=h.ticker,
+                    account_type=h.account_type,
+                    currency=h.currency,
+                    quantity=h.shares,
+                    market_value_cad=p.market_value_cad,
+                    sector="Fund" if is_fund else self._sectors.sector(h.ticker),
+                    is_fund=is_fund,
+                    tier=classify_tier(h.ticker, is_fund, cap, overrides),
+                    relative_strength=p.relative_strength,
+                    risk_verdict=p.verdict.value,
+                    behavior_flags=tuple(p.behavior_flags),
+                )
+            )
+        return lines, qty
+
+    def _cash_cad(self, cash: list[CashBalance], warnings: list[str]) -> float:
+        total = 0.0
+        for c in cash:
+            if c.currency == "CAD":
+                total += c.amount
+                continue
+            rate = self._usdcad() if c.currency == "USD" else None
+            if rate is None:
+                warnings.append(f"no_fx_cash:{c.account_type}:{c.currency}")
+                continue
+            total += c.amount * rate
+        return total
+
+    def _close_changed(self, qty: dict[tuple[str, str], float], as_of_s: str) -> None:
+        rows: list[dict[str, Any]] = []
+        for r in self._ledger.open_items():
+            if r.get("kind") != "trim" or "quantity_before" not in r:
+                continue
+            now = qty.get((str(r["ticker"]), str(r["account_type"])), 0.0)
+            if now < float(r["quantity_before"]) - 1e-6:
+                rows.append(
+                    {
+                        "key": f"{r['key']}|closure",
+                        "advice_key": r["key"],
+                        "as_of": as_of_s,
+                        "reason": "holdings_changed",
+                        "rules_version": RULES_VERSION,
+                    }
+                )
+        if rows:
+            self._ledger.append("closures", rows)
+
+    def _write(
+        self,
+        report: AdviceReport,
+        lines: list[BookLine],
+        qty: dict[tuple[str, str], float],
+        cash_cad: float,
+        as_of: date,
+    ) -> None:
+        rows: list[dict[str, Any]] = []
+        for item in report.items:
+            row = item.to_row()
+            if item.kind == "trim":
+                row["quantity_before"] = qty.get(
+                    (str(item.ticker), str(item.account_type)), 0.0
+                )
+            rows.append(row)
+        self._ledger.append("advice", rows)
+        tiers = {ln.ticker: ln.tier.value for ln in lines}
+        self._ledger.append(
+            "book_snapshots",
+            [
+                {
+                    "key": report.as_of,
+                    "as_of": report.as_of,
+                    "total_cad": book_total_cad(lines, cash_cad),
+                    "weights": report.ticker_weights,
+                    "tiers": tiers,
+                    "rules_version": RULES_VERSION,
+                }
+            ],
+        )
+        qk = quarter_key(as_of)
+        self._ledger.append(
+            "tier_membership",
+            [
+                {
+                    "key": qk,
+                    "as_of": report.as_of,
+                    "tiers": tiers,
+                    "rules_version": RULES_VERSION,
+                }
+            ],
+        )
