@@ -482,7 +482,7 @@ def glide_queue(
         return []
     cands = _flagged(
         [ln for ln in lines if ln.tier is not Tier.CORE],
-        {"TRIM", "REVIEW"},
+        {"TRIM", "REDUCE", "REVIEW"},
         blocked,
     )
 
@@ -533,7 +533,7 @@ def review_alerts(
     lines: list[BookLine], as_of: str, blocked: frozenset[str]
 ) -> list[AdviceItem]:
     items: list[AdviceItem] = []
-    flagged = _flagged(lines, {"TRIM"}, blocked)
+    flagged = _flagged(lines, {"TRIM", "REDUCE"}, blocked)
     for ticker in sorted(flagged):
         group = flagged[ticker]
         flags = {f for ln in group for f in ln.behavior_flags}
@@ -541,8 +541,10 @@ def review_alerts(
             explainer = "winner_past_stop"
         elif "disposition_risk" in flags:
             explainer = "disposition_risk"
-        else:
+        elif any(ln.risk_verdict == "REDUCE" for ln in group):
             explainer = "trend_break"
+        else:
+            explainer = "risk_trim"
         items.append(
             AdviceItem(
                 key=make_key(as_of, "review", ticker, None),
@@ -554,7 +556,7 @@ def review_alerts(
                 currency=None,
                 shares=None,
                 amount_cad=sum(ln.market_value_cad for ln in group),
-                reason=f"{ticker} risk verdict is TRIM ({explainer}); review the position.",
+                reason=f"{ticker} risk verdict is {"/".join(sorted({ln.risk_verdict for ln in group}))} ({explainer}); review the position.",
                 explainer=explainer,
                 warnings=(),
                 rules_version=RULES_VERSION,

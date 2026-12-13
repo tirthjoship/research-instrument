@@ -90,8 +90,9 @@ risk_trim:
 trend_break:
   title: Trend break
   what: >-
-    The price has closed below its long-term trend line, and the rules grade
-    the holding TRIM.
+    The price sits well below its 200-day trend line, and the rules paired
+    that with high volatility or a hold-a-loser pattern, giving a REDUCE
+    verdict.
   evidence: >-
     Faber (2007, "A Quantitative Approach to Tactical Asset Allocation")
     showed that a simple moving-average filter across asset classes cut
@@ -103,7 +104,8 @@ trend_break:
     - "This repo's ADR-046 (trend-rule backtest result)."
   typical_action: >-
     This is a REVIEW, not a sell signal. People usually decide whether the
-    reason they bought still holds, and trim if it does not.
+    reason they bought still holds, and write down what would change their
+    mind.
 disposition_risk:
   title: Disposition risk
   what: >-
@@ -126,13 +128,14 @@ disposition_risk:
 winner_past_stop:
   title: Winner past its stop
   what: >-
-    The holding is still above your cost but has fallen through its trailing
-    stop, a level set from its recent high and volatility.
+    The holding is in an uptrend (price above its 200-day trend) but has
+    fallen to or below its trailing stop, a level set from its recent high
+    and volatility. Your cost basis plays no part in this rule.
   evidence: >-
-    The disposition effect (Shefrin and Statman 1985, Journal of Finance)
-    covers the opposite error as well: investors can feel loss aversion once
-    a gain starts to shrink. A trailing stop gives a rule agreed in advance,
-    so the decision is not made in the moment. This repo's ADR-046 found
+    A trailing stop is a rule agreed in advance, so the decision is not made
+    in the moment while a gain is shrinking. Shefrin and Statman (1985,
+    Journal of Finance) describe the wider habit of selling winners too early
+    and holding losers too long, which is why a fixed rule helps. This repo's ADR-046 found
     trend rules cut drawdown without a Sharpe-ratio edge, so this is about
     protecting gains and not about adding return.
   sources:

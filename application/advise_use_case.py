@@ -109,20 +109,26 @@ class AdviseUseCase:
             ),
         ]
         weights = tier_weights(lines, cash_cad)
-        routes = [
-            route_proceeds(
-                i.amount_cad or 0.0,
-                i.currency or "CAD",
-                i.account_type or "",
-                weights,
-                TIER_TARGETS,
-                as_of_s,
-                i.key,
+        for trim in [i for i in items if i.kind == "trim"]:
+            if (
+                trim.amount_cad is None
+                or trim.currency is None
+                or trim.account_type is None
+            ):
+                raise ValueError(
+                    f"trim item missing amount/currency/account: {trim.key}"
+                )
+            items.append(
+                route_proceeds(
+                    trim.amount_cad,
+                    trim.currency,
+                    trim.account_type,
+                    weights,
+                    TIER_TARGETS,
+                    as_of_s,
+                    trim.key,
+                )
             )
-            for i in items
-            if i.kind == "trim"
-        ]
-        items.extend(routes)
         if stale:
             warnings.append("stale_holdings")
             items = [i for i in items if i.kind not in _ACTIONABLE_KINDS]

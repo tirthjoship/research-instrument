@@ -184,6 +184,11 @@ def test_glide_picks_two_weakest_none_last() -> None:
     assert all(i.kind == "glide" and i.explainer == "glide" for i in items)
 
 
+def test_glide_includes_reduce_verdict() -> None:
+    lines = [_l("A", 10, verdict="REDUCE", rs=-0.5), _l("H", 10, verdict="HOLD")]
+    assert [i.ticker for i in _glide(lines)] == ["A"]
+
+
 def test_glide_none_sorts_last_then_ticker() -> None:
     lines = [
         _l("Z", 10, verdict="TRIM", rs=None),
@@ -219,13 +224,17 @@ def test_review_alert_explainer_precedence() -> None:
         _l("W", 10, verdict="TRIM", flags=("disposition_risk", "winner_past_stop")),
         _l("D", 10, verdict="TRIM", flags=("disposition_risk",)),
         _l("T", 10, verdict="TRIM"),
+        _l("X", 10, verdict="REDUCE"),
+        _l("XD", 10, verdict="REDUCE", flags=("disposition_risk",)),
         _l("R", 10, verdict="REVIEW"),
     ]
     got = {i.ticker: i.explainer for i in review_alerts(lines, AS_OF, frozenset())}
     assert got == {
         "W": "winner_past_stop",
         "D": "disposition_risk",
-        "T": "trend_break",
+        "T": "risk_trim",
+        "X": "trend_break",
+        "XD": "disposition_risk",
     }
 
 

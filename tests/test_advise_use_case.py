@@ -108,6 +108,16 @@ def test_stale_writes_nothing(tmp_path: Path) -> None:
         assert ledger.read(name) == []
 
 
+def test_stale_run_does_not_close_open_trim(tmp_path: Path) -> None:
+    uc, ledger = _uc(tmp_path)
+    uc.run(_book(), [], {}, AS_OF, AS_OF)
+    trim_key = next(r["key"] for r in ledger.read("advice") if r["kind"] == "trim")
+    later = AS_OF + timedelta(days=30)
+    uc.run(_book(aaa=70.0), [], {}, later, AS_OF)  # holdings 30 days old
+    assert ledger.read("closures") == []
+    assert trim_key in {r["key"] for r in ledger.open_items()}
+
+
 def test_advise_idempotent_same_day(tmp_path: Path) -> None:
     uc, ledger = _uc(tmp_path)
     uc.run(_book(), [], {}, AS_OF, AS_OF)
