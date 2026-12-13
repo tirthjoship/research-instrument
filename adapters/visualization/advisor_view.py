@@ -1,5 +1,8 @@
 """Advisor section for the weekly brief tab: reads the private ledger's advice.
 
+Owner-only: the section reads the ledger only on a local runtime or when the
+deploy sets the ADVISOR_OWNER_MODE secret to "1". A hosted app without that
+secret never shows the owner's holdings, whoever passes the app password.
 Data stays in memory only; nothing is written to disk on the host.
 """
 
@@ -17,6 +20,7 @@ import streamlit as st
 
 from application.advise_use_case import load_explainers
 from application.advisor_ledger import resolve_ledger_root
+from application.runtime_guard import is_local_runtime
 
 _KIND_ORDER = ("trim", "route", "glide", "stop_adding", "review")
 _KIND_LABELS = {
@@ -27,6 +31,7 @@ _KIND_LABELS = {
     "review": "Review",
 }
 FetchFn = Callable[[str, dict[str, str]], str]
+OWNER_ONLY_CAPTION = "Private ledger not connected (owner-only)"
 _log = logging.getLogger(__name__)
 
 
@@ -127,6 +132,24 @@ def _secret_token() -> str | None:
     return str(value) if value else None
 
 
+def _owner_mode_secret() -> str | None:
+    try:
+        value = st.secrets.get("ADVISOR_OWNER_MODE")
+    except Exception:  # noqa: BLE001 - no secrets.toml locally
+        return None
+    return None if value is None else str(value)
+
+
+def owner_view_allowed(
+    is_local: Callable[[], bool] | None = None,
+    owner_mode: Callable[[], str | None] | None = None,
+) -> bool:
+    """True on a local runtime, or when the owner-only secret is exactly "1"."""
+    local = is_local or is_local_runtime
+    mode = owner_mode or _owner_mode_secret
+    return local() or mode() == "1"
+
+
 def render_advisor_section(
     items: list[dict[str, Any]] | None,
     explainers: dict[str, Any] | None = None,
@@ -154,7 +177,15 @@ def render_advisor_section(
 
 
 def render_advisor_from_environment() -> None:
-    """Resolve the ledger (local first, else hosted token) and render."""
+    """Resolve the ledger (local first, else hosted token) and render.
+
+    Reads nothing unless owner_view_allowed(); the default hosted app shows a
+    placeholder instead of the owner's book.
+    """
+    if not owner_view_allowed(is_local_runtime, _owner_mode_secret):
+        st.subheader("Advisor")
+        st.caption(OWNER_ONLY_CAPTION)
+        return
     root = resolve_ledger_root()
     local = root if (Path(root) / "advice.jsonl").is_file() else None
     items = load_latest_advice(local, token=_secret_token())

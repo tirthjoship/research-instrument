@@ -150,3 +150,66 @@ def test_failed_remote_fetch_is_not_cached(
     got = load_latest_advice(None, token="tok")
     assert got is not None and got[0]["key"] == "ok"
     advisor_view._cached_fetch.clear()
+
+
+# --- owner-only gate (hosted app must never show the real book by default) ---
+
+
+class _St:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    def subheader(self, text: str) -> None:
+        self.calls.append(("subheader", text))
+
+    def caption(self, text: str) -> None:
+        self.calls.append(("caption", text))
+
+
+def test_owner_view_allowed_local_or_owner_secret() -> None:
+    from adapters.visualization.advisor_view import owner_view_allowed
+
+    assert owner_view_allowed(is_local=lambda: True, owner_mode=lambda: None)
+    assert owner_view_allowed(is_local=lambda: False, owner_mode=lambda: "1")
+    assert not owner_view_allowed(is_local=lambda: False, owner_mode=lambda: None)
+    assert not owner_view_allowed(is_local=lambda: False, owner_mode=lambda: "0")
+    assert not owner_view_allowed(is_local=lambda: False, owner_mode=lambda: "true")
+
+
+def test_hosted_without_owner_mode_never_reads_ledger(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from adapters.visualization import advisor_view
+
+    fake = _St()
+    monkeypatch.setattr(advisor_view, "st", fake)
+    monkeypatch.setattr(advisor_view, "is_local_runtime", lambda: False)
+    monkeypatch.setattr(advisor_view, "_owner_mode_secret", lambda: None)
+    monkeypatch.setattr(advisor_view, "_secret_token", lambda: "tok")
+
+    def boom(*a: object, **k: object) -> object:
+        raise AssertionError("ledger must not be read on the hosted app")
+
+    monkeypatch.setattr(advisor_view, "load_latest_advice", boom)
+    advisor_view.render_advisor_from_environment()
+    assert ("caption", "Private ledger not connected (owner-only)") in fake.calls
+
+
+def test_owner_mode_secret_reads_ledger(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from adapters.visualization import advisor_view
+
+    _write(tmp_path, [_row(key="b")])
+    monkeypatch.setenv("RI_PRIVATE_LEDGER", str(tmp_path))
+    monkeypatch.setattr(advisor_view, "is_local_runtime", lambda: False)
+    monkeypatch.setattr(advisor_view, "_owner_mode_secret", lambda: "1")
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(
+        advisor_view,
+        "render_advisor_section",
+        lambda items, explainers=None: seen.update(items=items),
+    )
+    advisor_view.render_advisor_from_environment()
+    items = seen["items"]
+    assert isinstance(items, list) and items[0]["key"] == "b"
