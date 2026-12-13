@@ -23,6 +23,7 @@ from . import (  # noqa: F401
     portfolio_commands,
     scan_commands,
     screen_commands,
+    track_record_commands,
     validation_commands,
 )
 
