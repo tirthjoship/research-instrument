@@ -34,7 +34,7 @@ stake = weight × signal_strength
 | `flow_deteriorating` | Money flow facts for the holding are deteriorating |
 | `revisions_down` | Analyst estimate revisions are downward |
 | `earnings_this_week` | Earnings are due within the review week |
-| `near_limit` | The holding is at or above the single-stock soft limit of ADR-069 |
+| `near_limit` | The holding, or its sector, has a trim or stop_adding item in the advisor's preview run (ADR-069 limits) |
 
 Each signal counts as 1 (or its weight above) when True, and 0 when False or None. The 5 holdings to "look into" are the top 5 by stake, sorted by stake descending, then weight descending, then ticker ascending. Holdings with `weight <= 0` are excluded. The output is deterministic: no randomness, a stable sort key.
 
@@ -45,6 +45,10 @@ A missing fact is `None`. It adds 0 to signal strength and renders as "data unav
 ### Weights are fixed
 
 The signal weights and the base of 1.0 change only by amendment to this ADR, never by tuning against outcomes. No AI output changes a rule or a ranking.
+
+### Correlation clusters
+
+`CLUSTER_MIN_CORR = 0.6`: holdings are grouped by average-linkage clustering on daily returns (distance = 1 - correlation), merging while the average distance is at most 0.4. Returns use only dates common to all tickers; a holding with too little history or a constant series stands alone.
 
 ### Scoring of leans, ideas and sources
 
