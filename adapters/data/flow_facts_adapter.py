@@ -1,5 +1,11 @@
 """yfinance per-ticker money-flow facts (ports.FlowFactsPort).
 
+Point-in-time rule: eps_trend, calendar, option chains, institutional ownership %
+and undated short interest are snapshots of "now" with no history. When
+``as_of < today()`` they are look-ahead, so those fields are None; only dated
+facts are kept (insider rows in the window, short interest dated <= as_of,
+holder rows with a Date Reported <= as_of).
+
 Every lookup is wrapped on its own: a failure leaves that field None and logs
 ``flow_fact_unavailable:{field}`` at DEBUG. NaN/inf facts normalise to None.
 """
@@ -28,7 +34,7 @@ def _num(x: Any) -> float | None:
 
 
 def _to_date(x: Any) -> date | None:
-    if x is None:
+    if x is None or x != x:  # None or NaN/NaT
         return None
     try:
         if isinstance(x, datetime):
@@ -45,8 +51,13 @@ def _to_date(x: Any) -> date | None:
 
 
 class YFinanceFlowFactsAdapter:
-    def __init__(self, ticker_factory: Callable[[str], Any] = yf.Ticker) -> None:
+    def __init__(
+        self,
+        ticker_factory: Callable[[str], Any] = yf.Ticker,
+        today: Callable[[], date] = date.today,
+    ) -> None:
         self._factory = ticker_factory
+        self._today = today
 
     def flow_facts(self, ticker: str, as_of: date) -> FlowFacts:
         try:
@@ -55,31 +66,36 @@ class YFinanceFlowFactsAdapter:
             logger.debug("flow_fact_unavailable:ticker %s", exc)
             return FlowFacts(ticker=ticker, facts_as_of=as_of)
         facts: dict[str, Any] = {}
-        for name, fn in (
-            ("info", self._info),
-            ("institutional_holders", self._holders),
-            ("insider_transactions", self._insiders),
-            ("eps_trend", self._eps),
-            ("calendar", self._calendar),
-            ("option_chain", self._options),
+        live = as_of >= self._today()  # snapshot-only fields valid only for today
+        for name, fn, snap_only in (
+            ("info", self._info, False),
+            ("institutional_holders", self._holders, False),
+            ("insider_transactions", self._insiders, False),
+            ("eps_trend", self._eps, True),
+            ("calendar", self._calendar, True),
+            ("option_chain", self._options, True),
         ):
+            if snap_only and not live:
+                continue
             try:
-                facts.update(fn(t, ticker, as_of))
+                facts.update(fn(t, ticker, as_of, live))
             except Exception as exc:  # noqa: BLE001 - per-lookup isolation
                 logger.debug("flow_fact_unavailable:%s %s", name, exc)
         return FlowFacts(ticker=ticker, facts_as_of=as_of, **facts)
 
     @staticmethod
-    def _info(t: Any, ticker: str, as_of: date) -> dict[str, Any]:
+    def _info(t: Any, ticker: str, as_of: date, live: bool) -> dict[str, Any]:
         info = t.info
         out: dict[str, Any] = {}
         # heldPercentInstitutions is a fraction (0.62 = 62%); FlowFacts wants percent points.
         held = _num(info.get("heldPercentInstitutions"))
-        if held is not None:
+        if held is not None and live:  # undated snapshot
             out["inst_held_pct"] = held * 100.0
         short_date = _to_date(info.get("dateShortInterest"))
         if short_date is not None and short_date > as_of:
             return out  # short interest published after as_of: look-ahead
+        if short_date is None and not live:
+            return out  # undated short interest is a snapshot of now
         # shortPercentOfFloat is a fraction and FlowFacts.short_pct_float is a fraction: as given.
         spf = _num(info.get("shortPercentOfFloat"))
         if spf is not None:
@@ -93,7 +109,7 @@ class YFinanceFlowFactsAdapter:
         return out
 
     @staticmethod
-    def _holders(t: Any, ticker: str, as_of: date) -> dict[str, Any]:
+    def _holders(t: Any, ticker: str, as_of: date, live: bool) -> dict[str, Any]:
         df = t.institutional_holders
         if df is None or df.empty:
             return {}
@@ -103,6 +119,8 @@ class YFinanceFlowFactsAdapter:
             rd = _to_date(row.get("Date Reported"))
             if rd is not None and rd > as_of:
                 continue
+            if rd is None and not live:
+                continue  # undated holder row: snapshot of now
             shares, chg = _num(row.get("Shares")), _num(row.get("pctChange"))
             if shares is not None and shares > 0 and chg is not None:
                 num += shares * chg
@@ -119,7 +137,7 @@ class YFinanceFlowFactsAdapter:
         return out
 
     @staticmethod
-    def _insiders(t: Any, ticker: str, as_of: date) -> dict[str, Any]:
+    def _insiders(t: Any, ticker: str, as_of: date, live: bool) -> dict[str, Any]:
         df = t.insider_transactions
         if df is None or df.empty:
             return {}
@@ -143,7 +161,7 @@ class YFinanceFlowFactsAdapter:
         return {"insider_net_shares_6m": net} if seen else {}
 
     @staticmethod
-    def _eps(t: Any, ticker: str, as_of: date) -> dict[str, Any]:
+    def _eps(t: Any, ticker: str, as_of: date, live: bool) -> dict[str, Any]:
         df = t.eps_trend
         cur = _num(df.loc["0y", "current"])
         ago = _num(df.loc["0y", "30daysAgo"])
@@ -153,14 +171,14 @@ class YFinanceFlowFactsAdapter:
         return {"eps_revision_30d_pct": (cur - ago) / abs(ago) * 100.0}
 
     @staticmethod
-    def _calendar(t: Any, ticker: str, as_of: date) -> dict[str, Any]:
+    def _calendar(t: Any, ticker: str, as_of: date, live: bool) -> dict[str, Any]:
         cal = t.calendar
         dates = [d for d in (_to_date(x) for x in cal.get("Earnings Date", [])) if d]
         upcoming = sorted(d for d in dates if d >= as_of)
         return {"next_earnings": upcoming[0]} if upcoming else {}
 
     @staticmethod
-    def _options(t: Any, ticker: str, as_of: date) -> dict[str, Any]:
+    def _options(t: Any, ticker: str, as_of: date, live: bool) -> dict[str, Any]:
         if "." in ticker:  # exchange-suffixed (e.g. .TO) names: no option chains
             return {}
         expiries = t.options

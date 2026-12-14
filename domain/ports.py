@@ -397,6 +397,11 @@ class DailyBarsPort(Protocol):
 
 
 class FlowFactsPort(Protocol):
-    """Port: per-ticker money-flow facts. Never raises; failed lookups are None."""
+    """Port: per-ticker money-flow facts. Never raises; failed lookups are None.
+
+    Point-in-time: when ``as_of`` is before today, snapshot-only facts (EPS
+    revisions, earnings calendar, put/call OI, institutional held %, undated
+    short interest/holder rows) are None; only facts dated <= ``as_of`` remain.
+    """
 
     def flow_facts(self, ticker: str, as_of: _date) -> FlowFacts: ...

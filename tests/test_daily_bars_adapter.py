@@ -92,3 +92,78 @@ def test_bars_cache_hit_skips_download(tmp_path: Path) -> None:
     second = a.daily_bars(["AAA", "BBB"], START, END)
     assert n["c"] == 1
     assert first == second
+
+
+def test_recent_end_bypasses_cache(tmp_path: Path) -> None:
+    n = {"c": 0}
+
+    def dl(tickers: list[str], **kw: Any) -> Any:
+        n["c"] += 1
+        return _frame(list(tickers))
+
+    a = YFinanceDailyBarsAdapter(
+        download=dl,
+        sleep=lambda s: None,
+        cache_dir=tmp_path,
+        today=lambda: date(2026, 1, 10),
+    )
+    a.daily_bars(["AAA"], START, END)
+    a.daily_bars(["AAA"], START, END)
+    assert n["c"] == 2
+    assert not any(tmp_path.rglob("*.json"))
+
+
+def test_old_end_is_cached(tmp_path: Path) -> None:
+    n = {"c": 0}
+
+    def dl(tickers: list[str], **kw: Any) -> Any:
+        n["c"] += 1
+        return _frame(list(tickers))
+
+    a = YFinanceDailyBarsAdapter(
+        download=dl,
+        sleep=lambda s: None,
+        cache_dir=tmp_path,
+        today=lambda: date(2026, 3, 1),
+    )
+    a.daily_bars(["AAA"], START, END)
+    a.daily_bars(["AAA"], START, END)
+    assert n["c"] == 1
+
+
+def test_partial_chunk_not_cached(tmp_path: Path) -> None:
+    n = {"c": 0}
+
+    def dl(tickers: list[str], **kw: Any) -> Any:
+        n["c"] += 1
+        return _frame(["AAA"])  # BBB missing
+
+    a = _adapter(dl, cache_dir=tmp_path)
+    assert set(a.daily_bars(["AAA", "BBB"], START, END)) == {"AAA"}
+    a.daily_bars(["AAA", "BBB"], START, END)
+    assert n["c"] == 2
+    assert not any(tmp_path.rglob("*.json"))
+
+
+def test_corrupt_cache_is_a_miss(tmp_path: Path) -> None:
+    def dl(tickers: list[str], **kw: Any) -> Any:
+        return _frame(list(tickers))
+
+    a = _adapter(dl, cache_dir=tmp_path)
+    key = a._key(["AAA"], START, END)
+    (tmp_path / key).mkdir()
+    (tmp_path / key / "2026-01-01T00-00-00.json").write_text("{not json")
+    assert len(a.daily_bars(["AAA"], START, END)["AAA"]) == 5
+    (tmp_path / key / "2026-01-02T00-00-00.json").write_text('{"AAA": [["bad"]]}')
+    assert len(a.daily_bars(["AAA"], START, END)["AAA"]) == 5
+
+
+def test_failed_chunk_logs_warning(caplog: Any) -> None:
+    import logging
+
+    def dl(tickers: list[str], **kw: Any) -> Any:
+        raise RuntimeError("x")
+
+    with caplog.at_level(logging.WARNING):
+        _adapter(dl).daily_bars(["AAA"], START, END)
+    assert any(r.levelno == logging.WARNING for r in caplog.records)

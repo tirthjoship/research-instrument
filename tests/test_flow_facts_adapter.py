@@ -80,7 +80,7 @@ def _full(**over: Any) -> StubTicker:
 
 
 def _adapter(t: StubTicker) -> YFinanceFlowFactsAdapter:
-    return YFinanceFlowFactsAdapter(ticker_factory=lambda s: t)
+    return YFinanceFlowFactsAdapter(ticker_factory=lambda s: t, today=lambda: AS_OF)
 
 
 def test_flow_facts_full_and_units() -> None:
@@ -178,3 +178,37 @@ def test_short_interest_dated_after_as_of_ignored() -> None:
         and f.short_change_pct is None
         and f.short_as_of is None
     )
+
+
+def test_past_as_of_drops_snapshot_only_fields() -> None:
+    past = date(2026, 6, 30)
+    t = _full(
+        institutional_holders=pd.DataFrame(
+            {
+                "Shares": [300, 100],
+                "pctChange": [0.02, -0.06],
+                "Date Reported": [pd.Timestamp("2026-03-31"), pd.NaT],
+            }
+        )
+    )
+    f = YFinanceFlowFactsAdapter(
+        ticker_factory=lambda s: t, today=lambda: date(2026, 12, 13)
+    ).flow_facts("AAPL", past)
+    assert f.inst_held_pct is None
+    assert f.eps_revision_30d_pct is None and f.next_earnings is None
+    assert f.put_call_oi is None and t.option_calls == 0
+    # dated facts kept
+    assert f.short_pct_float == pytest.approx(0.04) and f.short_as_of == date(
+        2026, 6, 15
+    )
+    assert f.insider_net_shares_6m == -60.0
+    assert f.inst_top_holders_change_pct == pytest.approx(2.0)  # undated row skipped
+    assert f.inst_report_date == date(2026, 3, 31)
+
+
+def test_past_as_of_undated_short_interest_dropped() -> None:
+    info = {k: v for k, v in INFO.items() if k != "dateShortInterest"}
+    f = YFinanceFlowFactsAdapter(
+        ticker_factory=lambda s: _full(info=info), today=lambda: date(2026, 12, 13)
+    ).flow_facts("AAPL", date(2026, 6, 30))
+    assert f.short_pct_float is None and f.short_change_pct is None

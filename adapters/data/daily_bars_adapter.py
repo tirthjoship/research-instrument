@@ -26,12 +26,14 @@ class YFinanceDailyBarsAdapter:
         retries: int = 2,
         cache_dir: Path | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        today: Callable[[], date] = date.today,
     ) -> None:
         self._download = download
         self._chunk = max(1, chunk)
         self._pause_s = pause_s
         self._retries = retries
         self._sleep = sleep
+        self._today = today
         self._cache = CachingMixin(cache_dir) if cache_dir is not None else None
 
     def daily_bars(
@@ -54,13 +56,12 @@ class YFinanceDailyBarsAdapter:
         self, chunk: list[str], start: date, end: date
     ) -> dict[str, list[DailyBar]]:
         key = self._key(chunk, start, end)
-        if self._cache is not None:
-            hit = self._cache.load_from_cache(key)
-            if hit is not None:
-                return {
-                    t: [DailyBar(date.fromisoformat(d), c, v) for d, c, v in rows]
-                    for t, rows in hit.items()
-                }
+        # A recent `end` may include a partial intraday bar: never read or write the cache.
+        use_cache = self._cache is not None and end < self._today() - timedelta(days=1)
+        if self._cache is not None and use_cache:
+            cached = self._load(self._cache, key)
+            if cached is not None:
+                return cached
         frame = self._download_with_retry(chunk, start, end)
         if frame is None:
             return {}
@@ -69,7 +70,8 @@ class YFinanceDailyBarsAdapter:
             bars = self._bars_for(frame, t, end)
             if bars:
                 result[t] = bars
-        if self._cache is not None and result:
+        # Never cache a chunk with a missing ticker (a transient miss would stick).
+        if self._cache is not None and use_cache and len(result) == len(chunk):
             self._cache.save_to_cache(
                 key,
                 {
@@ -78,6 +80,23 @@ class YFinanceDailyBarsAdapter:
                 },
             )
         return result
+
+    @staticmethod
+    def _load(cache: CachingMixin, key: str) -> dict[str, list[DailyBar]] | None:
+        try:
+            hit = cache.load_from_cache(key)
+            if hit is None:
+                return None
+            return {
+                t: [
+                    DailyBar(date.fromisoformat(d), float(c), float(v))
+                    for d, c, v in rows
+                ]
+                for t, rows in hit.items()
+            }
+        except Exception as exc:  # noqa: BLE001 - corrupt cache is a miss
+            logger.debug("daily_bars_cache_corrupt %s", exc)
+            return None
 
     def _download_with_retry(
         self, chunk: list[str], start: date, end: date
@@ -100,6 +119,7 @@ class YFinanceDailyBarsAdapter:
                 logger.debug("daily_bars_error %s", exc)
             if attempt < self._retries:
                 self._sleep(2.0 * (2**attempt))  # 2s, then 4s
+        logger.warning("daily_bars_failed chunk_size=%d after retries", len(chunk))
         return None
 
     @staticmethod
