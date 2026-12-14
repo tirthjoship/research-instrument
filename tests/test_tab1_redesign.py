@@ -289,3 +289,44 @@ def test_pick_us_screen_dir_keeps_primary_when_newer_or_tied(tmp_path: Path) -> 
     _write_screen(sample, "2026-12-13")
     assert pick_us_screen_dir(str(sample), str(synced)) == str(sample)
     assert pick_us_screen_dir(str(sample), str(tmp_path / "missing")) == str(sample)
+
+
+def test_synced_screen_wins_but_cited_cases_still_load_from_context_dir(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    """Final review T10b: when the synced data/reports screen is newer, only
+    the screen JSON comes from there; cited cases (never synced) still load
+    from the context dir instead of silently vanishing."""
+    import json
+    import shutil
+
+    from streamlit.testing.v1 import AppTest
+
+    from adapters.visualization.tabs import research_candidates as rc
+
+    ctx, synced = tmp_path / "ctx", tmp_path / "synced"
+    ctx.mkdir()
+    synced.mkdir()
+    shutil.copy("data/sample/screen_2026-07-17.json", ctx)
+    shutil.copy("data/sample/screen_cited_cases.json", ctx)
+    newer = json.loads(Path("data/sample/screen_2026-07-17.json").read_text())
+    newer["as_of"] = "2026-07-20"
+    (synced / "screen_2026-07-20.json").write_text(json.dumps(newer))
+    monkeypatch.setattr(rc, "SYNCED_SCREENS_DIR", str(synced))  # type: ignore[attr-defined]
+
+    dirs = rc.resolve_screen_dirs(str(ctx), str(synced))
+    assert dirs.screen == str(synced)
+    assert dirs.cases == str(ctx)
+    assert dirs.ic == str(ctx)
+
+    def app(context_dir: str) -> None:
+        from adapters.visualization.tabs import research_candidates as rc2
+
+        rc2.render(reports_dir=context_dir)
+
+    at = AppTest.from_function(app, default_timeout=60, args=(str(ctx),)).run()
+    assert not at.exception, at.exception
+    caps = [str(c.value) for c in at.caption]
+    assert any(c.startswith(f"Screen from 2026-07-20 · {synced}") for c in caps)
+    html = " ".join(str(m.value) for m in at.markdown)
+    assert "not cached yet" not in html
