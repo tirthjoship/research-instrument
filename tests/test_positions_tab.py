@@ -90,7 +90,8 @@ def test_render_shows_act_on_and_no_own_verdict(monkeypatch) -> None:  # type: i
     html = " ".join(m.value for m in at.markdown)
     assert "Act on" in html
     assert ">1<" in html
-    assert "Actions and research for this week are on Home." in html
+    # the hero's Act on tile already points to Home; no sentence box restates it
+    assert "Actions and research for this week are on Home." not in html
     assert "Nothing needs review" not in html
     assert "discipline rule" not in html
     assert "Needs review" not in html

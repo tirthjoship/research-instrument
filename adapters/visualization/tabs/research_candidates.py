@@ -186,8 +186,10 @@ def _bucket_sub(bucket: Any) -> str:
 # Grade → filled-pill background + text colour (matches mockup .band pills /
 # factor_row band badges). Hex bg is consistent with the factor-row component.
 _GRADE_PILL: dict[str, str] = {
-    "STRONG": "background:#DCFCE7;color:var(--success)",
-    "MODERATE": "background:#DBEAFE;color:var(--accent)",
+    # every shortlisted name is mostly STRONG, so it carries no colour;
+    # only WEAK (a problem) is warm
+    "STRONG": "background:rgba(102,102,109,.10);color:var(--text-secondary)",
+    "MODERATE": "background:rgba(102,102,109,.06);color:var(--text-muted)",
     "WEAK": "background:#FEE2E2;color:var(--danger)",
 }
 
@@ -919,6 +921,7 @@ def build_reason_view_html(
     # default with elevated styling (mockup .row.open + .hero), so a non-expert
     # sees a "start here" card instead of a flat wall of collapsed rows.
     hero_done = False
+    shown: set[str] = set()
 
     for bucket in PRIORITY:
         members = bucket_map[bucket]
@@ -952,6 +955,23 @@ def build_reason_view_html(
                 "</div>"
             )
             continue
+
+        # Say it once: a name gets its full row only in its first bucket; later
+        # buckets list it on one compact line (it used to repeat up to 6x).
+        repeats = [m.ticker for m in members if m.ticker in shown]
+        members = [m for m in members if m.ticker not in shown]
+        shown.update(m.ticker for m in members)
+        if repeats:
+            parts.append(
+                '<div class="rc-also" style="font-size:12px;color:var(--text-muted);'
+                'margin:0 0 8px 2px;">also '
+                + " &middot; ".join(
+                    f'<b style="color:var(--text-primary);font-weight:600;">'
+                    f"{_html.escape(t)}</b>"
+                    for t in repeats
+                )
+                + "</div>"
+            )
 
         for rank_i, bi in enumerate(members, start=1):
             ticker = bi.ticker

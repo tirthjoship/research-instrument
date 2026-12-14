@@ -491,9 +491,9 @@ def _teach(macro: dict[str, Any]) -> str:  # noqa: C901
 
     return (
         '<div class="ri-sec" id="teach">'
-        f'<span style="color:{_PETROL}">Teach me</span> &middot; The risk story</div>'
-        '<details class="teach" open>'
-        '<summary><span class="h">Plain-English walkthrough</span><span>&#8722;</span></summary>'
+        f'<span style="color:{_PETROL}">Teach me</span></div>'
+        '<details class="teach">'
+        '<summary><span class="h">Plain-English walkthrough</span><span>&#43;</span></summary>'
         '<div class="tbody">'
         # Q1
         '<div class="chap">'

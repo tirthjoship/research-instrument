@@ -109,17 +109,15 @@ def render(db_path: str = DB_PATH) -> None:
     )
     from adapters.visualization.components.portfolio_metrics import build_hero_html
     from adapters.visualization.components.portfolio_performance import (
-        alpha_vs_spy,
         build_perf_figure,
-    )
-    from adapters.visualization.components.portfolio_review import (
-        build_home_pointer_html,
+        window_alpha,
     )
     from adapters.visualization.components.portfolio_table import (
         TableState,
         apply_table_state,
         build_table_html,
     )
+    from adapters.visualization.components.tooltip import tooltip
     from adapters.visualization.components.treemap import LENSES, build_treemap_html
     from adapters.visualization.data_loader import (
         load_brief_summary,
@@ -181,9 +179,6 @@ def render(db_path: str = DB_PATH) -> None:
     pnl = book_value - cost
     pnl_pct = (pnl / cost * 100.0) if cost > 0 else 0.0
 
-    spy_pct = brief.get("vs_market_1y")
-    spy_end = float(spy_pct) if spy_pct is not None else None
-
     st.markdown('<div class="ri-sec">Portfolio snapshot</div>', unsafe_allow_html=True)
     st.markdown(
         build_hero_html(
@@ -191,7 +186,6 @@ def render(db_path: str = DB_PATH) -> None:
             cost=cost,
             pnl=pnl,
             pnl_pct=pnl_pct,
-            spy_pct=spy_end,
             act_on=_book_act_on_count(ctx.is_sample, review),
             total_positions=len(rows),
             top5=top5_weight(rows),
@@ -199,15 +193,13 @@ def render(db_path: str = DB_PATH) -> None:
         unsafe_allow_html=True,
     )
 
-    st.markdown(build_home_pointer_html(), unsafe_allow_html=True)
-
     st.markdown(
         '<div class="ri-sec">Your book at a glance</div>', unsafe_allow_html=True
     )
-    lens = st.radio(
+    lens = st.segmented_control(
         "Colour by",
         LENSES,
-        horizontal=True,
+        default="pnl",
         format_func=lambda x: {
             "pnl": "P&L",
             "today": "Today",
@@ -216,6 +208,7 @@ def render(db_path: str = DB_PATH) -> None:
         key="pf_lens",
         label_visibility="collapsed",
     )
+    lens = lens or "pnl"
     flat = len(rows) <= SMALL_BOOK_MAX
     st.markdown(
         build_treemap_html(
@@ -246,85 +239,80 @@ def render(db_path: str = DB_PATH) -> None:
         f'<div class="ri-sec">Holdings — {len(rows)}</div>',
         unsafe_allow_html=True,
     )
-    c1, c2, c3 = st.columns([3, 2, 2])
+    c1, c2, c3, c4 = st.columns([3, 2.2, 1.6, 1.6], vertical_alignment="center")
     query = c1.text_input(
         "Filter ticker",
         key="pf_q",
         label_visibility="collapsed",
         placeholder="🔎 filter ticker",
     )
-    filt = c2.radio(
+    filt = c2.segmented_control(
         "Filter",
         ["all", "gain", "loss"],
-        horizontal=True,
+        default="all",
         key="pf_filter",
         label_visibility="collapsed",
     )
-    show_more = c3.toggle("⊕ more columns", key="pf_more")
-    sort_raw = st.selectbox(
+    sort_raw = c3.selectbox(
         "Sort by",
         ["weight", "pnl", "today", "value", "ticker", "sector"],
         key="pf_sort",
+        label_visibility="collapsed",
+        format_func=lambda x: f"Sort: {x}",
     )
+    show_more = c4.toggle("More columns", key="pf_more")
     sort = sort_raw or "weight"
     state = TableState(
         sort=sort,
         ascending=False,
-        filter=filt,
+        filter=filt or "all",
         query=query or "",
         show_more=show_more,
     )
     view = apply_table_state(glance_rows, state)
     PAGE = 10
     total_pages = max(1, (len(view) + PAGE - 1) // PAGE)
-    page = st.number_input("Page", 1, total_pages, 1, key="pf_page")
-    start = (int(page) - 1) * PAGE
+    page = 1
+    if total_pages > 1:
+        page = int(st.number_input("Page", 1, total_pages, 1, key="pf_page"))
+    start = (page - 1) * PAGE
     st.markdown(
         build_table_html(view[start : start + PAGE], state), unsafe_allow_html=True
     )
-    st.caption(
-        f"Showing {start + 1 if view else 0}–{min(start + PAGE, len(view))} of {len(view)}"
-    )
+    if total_pages > 1:
+        st.caption(f"{start + 1}–{min(start + PAGE, len(view))} of {len(view)}")
 
-    alpha = alpha_vs_spy(pnl_pct, spy_end)
-    badge = (
-        f"▲ +{alpha:.1f}% vs SPY"
-        if alpha is not None and alpha >= 0
-        else (f"▼ {alpha:.1f}% vs SPY" if alpha is not None else "SPY: DATA-GAP")
-    )
+    win = st.session_state.get("pf_window") or "all"
+    port_series, spy_series, labels, covered_weight_pct = _perf_series(rows, win)
+    alpha = window_alpha(port_series, spy_series)
+    if alpha is None:
+        badge = '<span style="color:var(--ri-muted);">vs SPY —</span>'
+    else:
+        a_color = "var(--ri-green)" if alpha >= 0 else "var(--ri-crimson)"
+        badge = f'<span style="color:{a_color};">{alpha:+.1f} pts vs SPY</span>'
     st.markdown(
-        f'<div class="ri-sec">Portfolio vs SPY &nbsp; '
-        f'<span style="font-size:.8rem;color:var(--ri-green);">{badge}</span></div>',
+        f'<div class="ri-sec">{tooltip("Portfolio vs SPY")} &nbsp; '
+        f'<span style="font-size:.8rem;">{badge}</span></div>',
         unsafe_allow_html=True,
     )
-    win = st.radio(
+    st.segmented_control(
         "Window",
-        ["ytd", "all", "1y"],
-        index=1,
-        horizontal=True,
+        ["ytd", "1y", "all"],
+        default="all",
         format_func=lambda x: {"ytd": "YTD", "all": "All", "1y": "1Y"}[x],
         key="pf_window",
         label_visibility="collapsed",
     )
-    port_series, spy_series, labels, covered_weight_pct = _perf_series(rows, win)
     if port_series and spy_series:
-        caption = (
-            "Constant-weight backtest: today's holdings and weights, priced "
-            "historically — not your literal trade-by-trade timeline (purchase "
-            "dates aren't in the uploaded holdings file)."
-        )
         if covered_weight_pct < 99.0:
-            caption += (
-                f" (covering {covered_weight_pct:.0f}% of your book by weight "
-                "— the rest has no cached price history yet)"
-            )
-        st.caption(caption)
+            st.caption(f"covers {covered_weight_pct:.0f}% of book by weight")
         st.plotly_chart(
             build_perf_figure(port_pct=port_series, spy_pct=spy_series, labels=labels),
-            use_container_width=True,
+            width="stretch",
+            config={"displayModeBar": False},
         )
     else:
-        st.info("Not enough price history to show a portfolio-vs-SPY chart yet.")
+        st.caption("Not enough price history for this chart yet.")
 
     st.markdown('<div class="ri-sec">Manage</div>', unsafe_allow_html=True)
     with st.expander("Watchlist", expanded=False):

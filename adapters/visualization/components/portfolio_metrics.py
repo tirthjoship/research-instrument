@@ -11,7 +11,6 @@ def build_hero_html(
     cost: float,
     pnl: float,
     pnl_pct: float,
-    spy_pct: float | None,
     act_on: int,
     total_positions: int,
     top5: float,
@@ -19,13 +18,8 @@ def build_hero_html(
     pnl_color = "var(--ri-green)" if pnl >= 0 else "var(--ri-crimson)"
     sign = "+" if pnl >= 0 else "-"
     abs_pnl = abs(pnl)
-    badge = (
-        f'<span style="font-size:.66rem;font-weight:700;padding:1px 6px;'
-        f"border-radius:5px;background:#ECFDF5;color:var(--ri-green);"
-        f'margin-left:4px;">vs SPY {"+" if spy_pct >= 0 else ""}{spy_pct:.1f}%</span>'
-        if spy_pct is not None
-        else ""
-    )
+    # warm only when there is something to act on (colour only for problems)
+    act_color = "#B45309" if act_on else "var(--ri-ink)"
     review_tip = tooltip("Act on", "Act on")
     conc_tip = tooltip("Concentration (top 5)", "Concentration")
     return (
@@ -40,11 +34,11 @@ def build_hero_html(
         f'<div class="ri-metric-num" style="color:{pnl_color};">{sign}${abs_pnl:,.0f}'
         f'<span style="font-size:.9rem;color:{pnl_color};margin-left:.4rem;">'
         f"({sign}{abs(pnl_pct):.1f}%)</span></div>"
-        f'<div style="font-size:.72rem;">{badge}</div>'
+        '<div style="font-size:.72rem;color:var(--ri-muted);">lifetime</div>'
         "</div>"
         "<div>"
         f'<div class="ri-metric-lab">{review_tip}</div>'
-        f'<div class="ri-metric-num" style="color:#B45309;">{act_on}</div>'
+        f'<div class="ri-metric-num" style="color:{act_color};">{act_on}</div>'
         f'<div style="font-size:.72rem;color:var(--ri-muted);">this week, on Home · {total_positions} positions</div>'
         "</div>"
         "<div>"

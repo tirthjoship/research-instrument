@@ -13,15 +13,7 @@ from adapters.visualization.components.risk_second_opinion import (
 from adapters.visualization.data_loader import load_brief_summary
 
 from ._theme import _MUT, _PETROL
-from .components import (
-    _contract_legend,
-    _dials,
-    _header,
-    _lens_nav,
-    _standing,
-    _status_banner,
-    _vitals,
-)
+from .components import _header, _status_banner, _vitals
 from .enb_section import _enb_section
 from .evidence import _benchmark, _evidence_bands, _flags_footer, _grill_drill
 from .factor_chart import _factor_chart
@@ -38,7 +30,7 @@ def _fold(eyebrow: str, title: str, html: str, *, section_id: str = "") -> str:
     id_attr = f' id="{section_id}"' if section_id else ""
     return (
         f'<div class="ri-sec"{id_attr}>'
-        f'<span style="color:{_PETROL}">{eyebrow}</span> &middot; {title}</div>'
+        f'<span style="color:{_PETROL}">{eyebrow}</span></div>'
         '<details class="teach">'
         f'<summary><span class="h">{title}</span><span>&#43;</span></summary>'
         f'<div class="tbody">{html}</div>'
@@ -71,16 +63,18 @@ def _compose(macro: dict[str, Any] | None, ai_html: str = "") -> str:
 
     flags: list[str] = list(macro.get("flags") or [])
 
-    # Glance layer — always visible. Answers "what's good, what's not" in one
-    # screen: banner, colour-coded vitals, standing narrative, gauge dials.
+    # Glance layer — always visible: banner, the five vitals (each said once;
+    # the dials and the standing sentence restated them), then the active
+    # flags with their actions, so problems sit above the fold.
     parts = [
         _header(),
         _status_banner(flags),
-        _contract_legend(),
         _vitals(macro),
-        _lens_nav(),
-        _standing(macro),
-        _dials(macro),
+        _flags_footer(
+            flags,
+            macro.get("coverage_holdings", "?"),
+            macro.get("total_holdings", "?"),
+        ),
     ]
 
     # Deep-dive layer — grouped into collapsed disclosures so a 5-10 minute
@@ -117,14 +111,7 @@ def _compose(macro: dict[str, Any] | None, ai_html: str = "") -> str:
         )
     )
 
-    parts += [
-        _teach(macro),
-        _flags_footer(
-            flags,
-            macro.get("coverage_holdings", "?"),
-            macro.get("total_holdings", "?"),
-        ),
-    ]
+    parts.append(_teach(macro))
     return "\n".join(parts)
 
 
@@ -156,10 +143,3 @@ def render(path: str | None = None) -> None:
     # Single st.markdown call — ensures mockup order:
     #   _drift → Second opinion · Google AI → _teach → _flags_footer
     st.markdown(_compose(macro, ai_html), unsafe_allow_html=True)
-
-    # Lens-nav smooth-scroll shim — native hash anchors rerun the app instead of
-    # scrolling; this intercepts the bean click client-side (see lens_scroll.py).
-    if macro is not None:
-        from adapters.visualization.components.lens_scroll import render_lens_scroll
-
-        render_lens_scroll()

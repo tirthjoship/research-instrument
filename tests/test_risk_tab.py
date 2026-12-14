@@ -780,3 +780,18 @@ def test_render_never_shows_personal_upload_history_table(monkeypatch, tmp_path)
     assert (
         captured == []
     ), "personal upload history table must never render on the Risk tab"
+
+
+def test_risk_glance_says_each_number_once_and_flags_sit_above_the_folds() -> None:
+    """Redesign: no colour-legend prose, no dials restating the tiles, and the
+    active flags come straight after the vitals, before any deep-dive fold."""
+    from adapters.visualization.tabs import risk
+
+    macro = {**_MACRO_V8, "flags": ["SYSTEMATIC_DOMINANT"]}
+    html = risk._compose(macro)
+    assert "One colour spine" not in html
+    assert "whole page in three colours" not in html.lower()
+    assert html.index("active flag") < html.index('id="evidence-fold"')
+    assert "One market-wide bet" in html and 'title="SYSTEMATIC_DOMINANT"' in html
+    assert "risk-line-bar" in html  # systematic share drawn against its 60% line
+    assert '<details class="teach" open>' not in html
