@@ -2188,3 +2188,35 @@ def test_second_upload_resets_review_path_to_its_own_tmp_dir(  # type: ignore[no
 
     assert ctx_b.review_path != run_review_a
     assert ctx_b.review_path == str(Path(upload_dir_b) / "weekly_review.json")
+
+
+def test_worker_review_timeout_writes_failed_and_done_markers(  # type: ignore[no-untyped-def]
+    tmp_path, monkeypatch
+) -> None:
+    """Final review M5: the real rebuild_weekly_review with a subprocess that
+    times out ends in the review_failed and .done markers."""
+    import subprocess
+
+    import streamlit as st
+
+    import adapters.visualization.holdings_syncer as hs
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", lambda **k: None)
+
+    seen: list[object] = []
+
+    def hang(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
+        seen.append(timeout)
+        raise subprocess.TimeoutExpired(cmd, timeout or 0)
+
+    monkeypatch.setattr(hs.subprocess, "run", hang)
+    progress = tmp_path / "rebuild_progress.json"
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+    assert (tmp_path / "rebuild_progress.json.review_failed").exists()
+    assert (tmp_path / "rebuild_progress.json.done").exists()
+    assert seen == [600]

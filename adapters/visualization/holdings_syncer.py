@@ -123,6 +123,11 @@ def rebuild_weekly_brief_cached(
     subprocess.run(cmd, check=True)
 
 
+#: Seconds before a hung weekly-review CLI is killed. TimeoutExpired propagates
+#: so the dashboard worker writes its review_failed and .done markers.
+REVIEW_TIMEOUT_S = 600
+
+
 def rebuild_weekly_review(
     holdings_csv: str | None, brief_summary: str, out_path: str
 ) -> None:
@@ -144,4 +149,4 @@ def rebuild_weekly_review(
         "--out",
         out_path,
     ]
-    subprocess.run(cmd, check=True)
+    subprocess.run(cmd, check=True, timeout=REVIEW_TIMEOUT_S)

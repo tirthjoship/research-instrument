@@ -86,7 +86,7 @@ def test_save_and_sync_holdings(temp_env):
 def test_rebuild_weekly_brief_cached_invokes_cli(monkeypatch):
     calls: list[list[str]] = []
 
-    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
         calls.append(cmd)
 
     monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
@@ -106,7 +106,7 @@ def test_rebuild_weekly_brief_cached_passes_report_dir_data_sample(monkeypatch):
     candidates section comes back abstained/empty for every visitor."""
     calls: list[list[str]] = []
 
-    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
         calls.append(cmd)
 
     monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
@@ -127,7 +127,7 @@ def test_rebuild_weekly_brief_cached_passes_progress_path_when_given(
     only elapsed wall-clock time."""
     calls: list[list[str]] = []
 
-    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
         calls.append(cmd)
 
     monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
@@ -145,7 +145,7 @@ def test_rebuild_weekly_brief_cached_omits_progress_path_by_default(monkeypatch)
     the flag at all in that case (not even an empty value)."""
     calls: list[list[str]] = []
 
-    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
         calls.append(cmd)
 
     monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
@@ -179,7 +179,7 @@ def test_rebuild_weekly_brief_cached_accepts_session_paths(monkeypatch, tmp_path
     defaults — the public upload path rebuilds outside data/personal/."""
     calls: list[list[str]] = []
 
-    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
         calls.append(cmd)
 
     monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
@@ -204,7 +204,7 @@ def test_rebuild_weekly_review_invokes_review_cli(monkeypatch, tmp_path):
     brief_summary.json just written so regime + ideas carry through."""
     calls: list[list[str]] = []
 
-    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
         assert check is True
         calls.append(cmd)
 
@@ -226,7 +226,7 @@ def test_rebuild_weekly_review_invokes_review_cli(monkeypatch, tmp_path):
 def test_rebuild_weekly_review_defaults_holdings_to_personal_csv(monkeypatch):
     calls: list[list[str]] = []
 
-    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
         calls.append(cmd)
 
     monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
@@ -235,3 +235,22 @@ def test_rebuild_weekly_review_defaults_holdings_to_personal_csv(monkeypatch):
 
     cmd = calls[0]
     assert cmd[cmd.index("--holdings") + 1] == holdings_syncer.HOLDINGS_CSV_PATH
+
+
+def test_rebuild_weekly_review_times_out_after_600s(monkeypatch):
+    """Final review M5: a hung review CLI is killed after 600 s and raises, so
+    the dashboard worker writes its review_failed and .done markers."""
+    import subprocess
+
+    import pytest
+
+    seen: dict[str, object] = {}
+
+    def fake_run(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
+        seen["timeout"] = timeout
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+    monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
+    with pytest.raises(subprocess.TimeoutExpired):
+        holdings_syncer.rebuild_weekly_review("h.csv", "b.json", "r.json")
+    assert seen["timeout"] == 600
