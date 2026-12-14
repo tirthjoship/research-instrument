@@ -17,7 +17,9 @@ Only concentration (ADR-069) produces trim or sell actions. Nothing else on Home
 
 ### Trend rule demoted to an input
 
-The trend rule (`domain/discipline.grade_position`) is no longer a verdict. Its result becomes the `below_trend` signal in the stake ranking and a fact on a holding's card ("below its 200-day trend"). It never appears as TRIM, REDUCE or REVIEW on Home or My Portfolio.
+The trend rule (`domain/discipline.grade_position`) is no longer a verdict. It never appears as TRIM, REDUCE or REVIEW on Home or My Portfolio. The stake ranking does not call `grade_position`: its `below_trend` signal is the plain 200-day test from `domain.trend_rules` (last close below the 200-day SMA of closes), shown on a holding's card as "below its 200-day trend".
+
+One place still uses the trend rule's grades: the advisor's glide queue (ADR-069) picks its candidates from holdings the trend rule flags (TRIM, REDUCE or REVIEW). Glide rows stay in Act on, but their text never shows the trend verdict. This is a disclosed limitation: glide selection is trend-based, not concentration-based.
 
 ### Stake formula
 
@@ -29,8 +31,8 @@ stake = weight × signal_strength
 | Term | Meaning |
 |---|---|
 | `weight` | Fraction of the book (0..1), by ticker across accounts, as in ADR-069 |
-| `below_trend` | The trend rule grades the holding below its trend |
-| `disposition` | The holding carries the disposition-risk behaviour flag |
+| `below_trend` | The last close is below the 200-day SMA of closes (`domain.trend_rules.sma` / `above_trend`); None with fewer than 200 closes. Not `grade_position` |
+| `disposition` | `below_trend` AND unrealized < 0. Unrealized is in CAD: market value (shares × last close × spot USDCAD for USD names, 1.0 for CAD names) over CAD cost, minus 1. None when either input is None |
 | `flow_deteriorating` | Money flow facts for the holding are deteriorating |
 | `revisions_down` | Analyst estimate revisions are downward |
 | `earnings_this_week` | Earnings are due within the review week |
