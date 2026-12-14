@@ -50,6 +50,18 @@ The signal weights and the base of 1.0 change only by amendment to this ADR, nev
 
 `CLUSTER_MIN_CORR = 0.6`: holdings are grouped by average-linkage clustering on daily returns (distance = 1 - correlation), merging while the average distance is at most 0.4. Returns use only dates common to all tickers; a holding with too little history or a constant series stands alone.
 
+### Money-flow thresholds
+
+A flag fires only when the value is strictly beyond the threshold; exactly at it does not fire. A missing input never fires. `flow_deteriorating` is `None` only when every input is missing.
+
+| Fact | Units | Fires when |
+|------|-------|------------|
+| `inst_top_holders_change_pct` (share-weighted mean change of top holders, last filing) | percent points | `< -2.0` |
+| `short_change_pct` (shares short vs prior month, minus 1) with `short_pct_float` | fractions | `short_change_pct > 0.15` and `short_pct_float >= 0.03` |
+| relative accumulation (stock up/down volume ratio over sector's, 63 returns) | ratio | `< 0.85` |
+| `eps_revision_30d_pct` (revisions down) | percent points | `< -1.0` |
+| `next_earnings` (earnings this week) | days from as-of | `abs(diff) <= 7` |
+
 ### Scoring of leans, ideas and sources
 
 Reserved: lands in P2b-2 before the first lean is logged.
