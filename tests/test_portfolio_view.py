@@ -66,3 +66,39 @@ def test_top5_weight():
         for i, w in enumerate([30, 25, 20, 10, 8, 4, 3])
     ]
     assert abs(top5_weight(rows) - (30 + 25 + 20 + 10 + 8)) < 0.01
+
+
+def test_usd_holding_value_converted_to_cad_before_pnl_and_weight():
+    # Book value is CAD (broker "Book Value (CAD)"); price is USD.
+    holdings = [_h("MU", 10, 138.0), _h("XIU.TO", 10, 30.0)]
+    prices = {
+        "MU": {"price": 200.0, "change_pct": 0.0},
+        "XIU.TO": {"price": 33.0, "change_pct": 0.0},
+    }
+    rows = enrich_holdings(holdings, prices, {}, {}, fx_to_cad={"USD": 1.38})
+    mu = next(r for r in rows if r.ticker == "MU")
+    xiu = next(r for r in rows if r.ticker == "XIU.TO")
+    assert round(mu.value, 2) == 2760.0  # 10 × 200 USD × 1.38
+    assert round(mu.pnl, 1) == 100.0  # 2760 / 1380 − 1
+    assert mu.in_cad is True
+    assert xiu.value == 330.0 and round(xiu.pnl, 1) == 10.0
+    assert round(mu.weight, 2) == round(2760 / 3090 * 100, 2)
+
+
+def test_usd_holding_without_fx_is_flagged_not_silently_mixed():
+    rows = enrich_holdings(
+        [_h("MU", 10, 138.0)], {"MU": {"price": 200.0}}, {}, {}, fx_to_cad={}
+    )
+    assert rows[0].in_cad is False
+
+
+def test_missing_price_falls_back_to_cad_cost_without_fx():
+    rows = enrich_holdings([_h("MU", 10, 138.0)], {}, {}, {}, fx_to_cad={"USD": 1.38})
+    assert rows[0].value == 1380.0 and rows[0].pnl == 0.0 and rows[0].in_cad
+
+
+def test_positions_fx_rate_read_from_fetched_prices():
+    from adapters.visualization.tabs.positions import FX_TICKER, _fx_to_cad
+
+    assert _fx_to_cad({FX_TICKER: {"price": 1.38}}) == {"USD": 1.38}
+    assert _fx_to_cad({}) == {}

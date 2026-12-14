@@ -61,6 +61,15 @@ def _resolve_book_ctx() -> tuple[list[Any], str, str, Any]:
     return holdings, source, reports_dir, resolve_ui_book_context()
 
 
+FX_TICKER = "USDCAD=X"
+
+
+def _fx_to_cad(prices: dict[str, dict[str, float]]) -> dict[str, float]:
+    """Currency → CAD rate from the fetched prices (USD only; empty when missing)."""
+    rate = prices.get(FX_TICKER, {}).get("price")
+    return {"USD": float(rate)} if rate else {}
+
+
 def _book_act_on_count(is_sample: bool, review: Any) -> int:
     """Home's Act on count: ledger rows for the owner, else the preview."""
     from datetime import date
@@ -134,7 +143,7 @@ def render(db_path: str = DB_PATH) -> None:
 
     tickers = tuple(h.symbol for h in holdings)
     try:
-        prices = batch_fetch_prices(tickers) if tickers else {}
+        prices = batch_fetch_prices((*tickers, FX_TICKER)) if tickers else {}
     except Exception:  # noqa: BLE001
         prices = {}
     infos: dict[str, dict[str, Any]] = {}
@@ -148,7 +157,17 @@ def render(db_path: str = DB_PATH) -> None:
         b.get("ticker", ""): b for b in brief.get("holdings", []) if b.get("ticker")
     }
 
-    rows = enrich_holdings(holdings, prices, infos, brief_by_ticker)
+    rows = enrich_holdings(
+        holdings, prices, infos, brief_by_ticker, fx_to_cad=_fx_to_cad(prices)
+    )
+    unconverted = [r.ticker for r in rows if not r.in_cad]
+    if unconverted:
+        st.warning(
+            "Exchange rate unavailable — "
+            + ", ".join(unconverted)
+            + " shown in its trading currency, so its value, weight and P&L "
+            "are not comparable with your CAD book value."
+        )
     review = load_weekly_review(ctx.review_path)
     status = _concentration_status(review)
     # The trend verdict and its why text never render on My Portfolio: the
