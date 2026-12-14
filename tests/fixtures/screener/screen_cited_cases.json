@@ -1,0 +1,411 @@
+{
+  "as_of": "2026-07-17",
+  "cases": {
+    "SPG": {
+      "in_favor": [
+        {
+          "text": "The company demonstrates exceptional quality based on ROE/margin (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The company exhibits strong value based on 1/PE (p86).",
+          "source": "FACTS"
+        },
+        {
+          "text": "It shows a strong low volatility characteristic (p82).",
+          "source": "FACTS"
+        },
+        {
+          "text": "This Mall REIT yields over 4% and has increased by more than 21% this year.",
+          "source": "24/7 Wall St. - This Mall REIT Yields Over 4% And Is Up More Than 21% This Year, Wall Street Just Downgraded It Anyway"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat (p70).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is strong (p79).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Wall Street downgraded the REIT despite its year-to-date performance.",
+          "source": "24/7 Wall St. - This Mall REIT Yields Over 4% And Is Up More Than 21% This Year, Wall Street Just Downgraded It Anyway"
+        },
+        {
+          "text": "Simon Property Group (SPG) was downgraded at Wolfe Research.",
+          "source": "Insider Monkey - Simon Property Group (SPG) Downgraded at Wolfe Research. Here is Why"
+        },
+        {
+          "text": "A quarterly earnings preview is available for Simon Property Group.",
+          "source": "Barchart - Simon Property Group's Quarterly Earnings Preview: What You Need to Know"
+        }
+      ],
+      "data_gap": false
+    },
+    "AMP": {
+      "in_favor": [
+        {
+          "text": "The company demonstrates exceptional quality based on ROE/margin (p94).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The company exhibits exceptional value based on 1/PE (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Earnings for Ameriprise Financial Services (AMP) are expected to grow.",
+          "source": "Zacks - Ameriprise Financial Services (AMP) Earnings Expected to Grow: Should You Buy?"
+        },
+        {
+          "text": "Ameriprise Financial (AMP) was added to three Russell Indices.",
+          "source": "Simply Wall St. - Ameriprise Financial (AMP) Was Dropped From One Russell Index And Added To Three"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is weak (p7).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is strong (p87).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Low volatility characteristic is flat (p58).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Ameriprise Financial (AMP) was dropped from one Russell Index.",
+          "source": "Simply Wall St. - Ameriprise Financial (AMP) Was Dropped From One Russell Index And Added To Three"
+        },
+        {
+          "text": "There is anticipation around whether Ameriprise (AMP) will surpass estimates in its next earnings report.",
+          "source": "Zacks - Will Ameriprise (AMP) Beat Estimates Again in Its Next Earnings Report?"
+        }
+      ],
+      "data_gap": false
+    },
+    "TRGP": {
+      "in_favor": [
+        {
+          "text": "The company shows strong momentum (12-1) (p85).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The company demonstrates exceptional quality based on ROE/margin (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Targa Resources, Inc. (TRGP) is noted as a strong momentum stock.",
+          "source": "Zacks - Targa Resources, Inc. (TRGP) is a Great Momentum Stock: Should You Buy?"
+        },
+        {
+          "text": "Energy infrastructure stock Targa Resources is showing signs of a breakout.",
+          "source": "Investor's Business Daily - Energy Infrastructure Stock Targa Resources Teases A Breakout"
+        },
+        {
+          "text": "Targa Resources Corp. (TRGP) benefits from geopolitical tensions.",
+          "source": "Insider Monkey - Targa Resources Corp. (TRGP) Gains from Geopolitical Tensions"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is flat (p71).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value based on 1/PE is flat (p51).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Low volatility characteristic is flat (p43).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The broader energy sector saw stocks higher early Monday.",
+          "source": "MT Newswires - Sector Update: Energy Stocks Higher Early Monday"
+        }
+      ],
+      "data_gap": false
+    },
+    "SYY": {
+      "in_favor": [
+        {
+          "text": "The company demonstrates exceptional quality based on ROE/margin (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "It shows a strong low volatility characteristic (p79).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Sysco is included in a Zacks industry outlook.",
+          "source": "Zacks - Zacks Industry Outlook Mondelez, Sysco, United Natural Foods and Mama's"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is weak (p25).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is strong (p87).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value based on 1/PE is flat (p68).",
+          "source": "FACTS"
+        },
+        {
+          "text": "There is anticipation for Sysco's Q4 2026 earnings report.",
+          "source": "Barchart - What to Expect From Sysco's Q4 2026 Earnings Report"
+        },
+        {
+          "text": "The restaurant sector remains mixed, with stronger operators showing better performance.",
+          "source": "MT Newswires - Restaurant Sector Remains Mixed as Stronger Operators Outperform, Morgan Stanley Says"
+        }
+      ],
+      "data_gap": false
+    },
+    "CINF": {
+      "in_favor": [
+        {
+          "text": "The company exhibits exceptional value based on 1/PE (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "It shows a strong low volatility characteristic (p83).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Cincinnati Financial (CINF) is highlighted as a strong choice.",
+          "source": "Zacks - Cincinnati Financial (CINF) Could Be a Great Choice"
+        },
+        {
+          "text": "Cincinnati Financial (CINF) is mentioned in the context of a cash-heavy stock being considered.",
+          "source": "StockStory - 1 Cash-Heavy Stock on Our Buy List and 2 We Turn Down"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat (p58).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality based on ROE/margin is flat (p62).",
+          "source": "FACTS"
+        },
+        {
+          "text": "There is an open question regarding whether Cincinnati Financial (CINF) will surpass estimates in its next earnings report.",
+          "source": "Zacks - Will Cincinnati Financial (CINF) Beat Estimates Again in Its Next Earnings Report?"
+        },
+        {
+          "text": "Questions are being raised about the status of Cincinnati Financial (CINF) after Q1 earnings.",
+          "source": "StockStory - Cincinnati Financial (CINF): Buy, Sell, or Hold Post Q1 Earnings?"
+        }
+      ],
+      "data_gap": false
+    },
+    "AIZ": {
+      "in_favor": [
+        {
+          "text": "The company shows strong momentum (12-1) (p77).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The company exhibits strong value based on 1/PE (p89).",
+          "source": "FACTS"
+        },
+        {
+          "text": "It shows a strong low volatility characteristic (p76).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Recent market buzz indicates mildly positive sentiment (0.25) with 8 mentions in the last 30 days.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is exceptional (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality based on ROE/margin is flat (p59).",
+          "source": "FACTS"
+        },
+        {
+          "text": "An earnings preview is available for Assurant's quarterly results.",
+          "source": "Barchart - Assurant\u2019s Quarterly Earnings Preview: What You Need to Know"
+        },
+        {
+          "text": "StockStory identifies three reasons why AIZ carries risk.",
+          "source": "StockStory - 3 Reasons AIZ is Risky and 1 Stock to Buy Instead"
+        }
+      ],
+      "data_gap": false
+    },
+    "MAS": {
+      "in_favor": [
+        {
+          "text": "The company demonstrates exceptional quality based on ROE/margin (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The company exhibits strong value based on 1/PE (p76).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Masco (MAS) received a positive assessment.",
+          "source": "Zacks - Masco (MAS) Upgraded to Strong Buy: Here's What You Should Know"
+        },
+        {
+          "text": "Masco is mentioned in a list of value stocks for July 17th.",
+          "source": "Zacks - Best Value Stocks to Buy for July 17th"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat (p49).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is flat (p59).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Low volatility characteristic is flat (p44).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Masco shares have experienced a significant decline.",
+          "source": "StockStory - Quanex, Masco, and Hayward Shares Plummet, What You Need To Know"
+        }
+      ],
+      "data_gap": false
+    },
+    "USB": {
+      "in_favor": [
+        {
+          "text": "The company exhibits exceptional value based on 1/PE (p94).",
+          "source": "FACTS"
+        },
+        {
+          "text": "U.S. Bancorp (USB) has a stronger outlook and a BTIG fee push that could impact its investment case.",
+          "source": "Simply Wall St. - Is USB\u2019s Stronger Outlook And BTIG Fee Push Altering The Investment Case For U.S. Bancorp (USB)?"
+        },
+        {
+          "text": "U.S. Bancorp (USB) Q2 2026 earnings call highlights strong EPS growth and strategic developments.",
+          "source": "GuruFocus.com - U.S. Bancorp (USB) Q2 2026 Earnings Call Highlights: Strong EPS Growth and Strategic ..."
+        },
+        {
+          "text": "US regional banks are seeing lending surges and fee boosts, setting aside broader concerns.",
+          "source": "Reuters - US regional banks brush off war jitters with lending surge, fee boost"
+        },
+        {
+          "text": "Financial stocks in the sector edged higher in the late afternoon.",
+          "source": "MT Newswires - Sector Update: Financial Stocks Edge Higher Late Afternoon"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat (p68).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is exceptional (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality based on ROE/margin is flat (p44).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Low volatility characteristic is flat (p69).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The investment case for U.S. Bancorp (USB) is being assessed in light of its outlook and fee push.",
+          "source": "Simply Wall St. - Is USB\u2019s Stronger Outlook And BTIG Fee Push Altering The Investment Case For U.S. Bancorp (USB)?"
+        }
+      ],
+      "data_gap": false
+    },
+    "CB": {
+      "in_favor": [
+        {
+          "text": "The company exhibits exceptional value based on 1/PE (p95).",
+          "source": "FACTS"
+        },
+        {
+          "text": "It shows an exceptional low volatility characteristic (p93).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat (p61).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is flat (p64).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality based on ROE/margin is flat (p54).",
+          "source": "FACTS"
+        },
+        {
+          "text": "There is an open question regarding whether Chubb Limited will surpass earnings in the second quarter.",
+          "source": "Zacks - Will Chubb Limited Deliver an Earnings Beat in the Second Quarter?"
+        },
+        {
+          "text": "A preview for Chubb (CB) Q2 earnings provides details beyond headline estimates.",
+          "source": "Zacks - Chubb (CB) Q2 Earnings Preview: What You Should Know Beyond the Headline Estimates"
+        }
+      ],
+      "data_gap": false
+    },
+    "MO": {
+      "in_favor": [
+        {
+          "text": "The company demonstrates strong quality based on ROE/margin (p86).",
+          "source": "FACTS"
+        },
+        {
+          "text": "The company exhibits strong value based on 1/PE (p87).",
+          "source": "FACTS"
+        },
+        {
+          "text": "It shows a strong low volatility characteristic (p88).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Altria Group, Inc. (MO) outlook is supported by new FDA rule proposals concerning foreign tobacco manufacturers.",
+          "source": "Insider Monkey - Altria Group, Inc. (MO) Outlook Bolstered by New FDA Rule Proposals Targeting Foreign Tobacco Manufacturers"
+        },
+        {
+          "text": "Altria Group, Inc. (MO) is noted to be attracting investor attention.",
+          "source": "Zacks - Altria Group, Inc. (MO) is Attracting Investor Attention: Here is What You Should Know"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat (p45).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Analyst dispersion is flat (p66).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    }
+  }
+}
