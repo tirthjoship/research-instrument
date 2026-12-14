@@ -363,6 +363,12 @@ GLOSSARY: dict[str, str] = {
         "Holdings with a trim or stop-adding action this week, from the concentration "
         "rule. The full list and the reasons are on Home."
     ),
+    "Portfolio vs SPY": (
+        "Constant-weight backtest: today's holdings at today's weights, priced "
+        "back through history, against SPY over the same dates. Not your literal "
+        "trade-by-trade timeline (the holdings file has no purchase dates). The "
+        "badge is the gap between the two lines at the right edge."
+    ),
     "Treemap colour": (
         "Tile size is the position's weight in your book. Tile colour is the "
         "lens you pick: realised profit/loss, today's move, or the verdict. "

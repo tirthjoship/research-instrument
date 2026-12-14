@@ -15,28 +15,31 @@ from adapters.visualization.portfolio_view import PortfolioRow
 
 LENSES: tuple[str, str, str] = ("pnl", "today", "verdict")
 
+# Quiet palette (dashboard-design: colour only for problems). Gains are pale
+# tints of the up token, flat is grey, and intensity grows toward losses.
 # (upper-exclusive bound, bg, fg) — capped at ±25
 _PNL_BINS = [
-    (25.0, "#15803D", "#FFFFFF"),
-    (8.0, "#22C55E", "#0F172A"),
-    (0.0, "#BBF7D0", "#0F172A"),
-    (-8.0, "#FECACA", "#0F172A"),
-    (-25.0, "#F87171", "#FFFFFF"),
+    (25.0, "#CFE9DD", "#0B5A3E"),
+    (8.0, "#E1F1E9", "#0B5A3E"),
+    (0.0, "#EEF1F0", "#33363B"),
+    (-8.0, "#F9DADB", "#8A1F24"),
+    (-25.0, "#F1A7AA", "#5C1215"),
 ]
-_PNL_FLOOR = ("#DC2626", "#FFFFFF")
+_PNL_FLOOR = ("#D23F45", "#FFFFFF")
 
 _VERDICT_COLORS = {
-    "REDUCE": ("#DC2626", "#FFFFFF"),
-    "TRIM": ("#F87171", "#FFFFFF"),
-    "REVIEW": ("#FBBF24", "#0F172A"),
-    "HOLD": ("#22C55E", "#0F172A"),
-    "ADD_OK": ("#15803D", "#FFFFFF"),
-    # concentration status from the weekly review (My Portfolio glance tiles)
-    "trim": ("#DC2626", "#FFFFFF"),
-    "stop adding": ("#FBBF24", "#0F172A"),
-    "ok": ("#22C55E", "#0F172A"),
+    "REDUCE": ("#D23F45", "#FFFFFF"),
+    "TRIM": ("#F1A7AA", "#5C1215"),
+    "REVIEW": ("#F6E3B4", "#6B4A00"),
+    "HOLD": ("#EEF0F2", "#33363B"),
+    "ADD_OK": ("#EEF0F2", "#33363B"),
+    # concentration status from the weekly review (My Portfolio glance tiles):
+    # healthy is grey; only the two problem states carry colour.
+    "trim": ("#D23F45", "#FFFFFF"),
+    "stop adding": ("#F6E3B4", "#6B4A00"),
+    "ok": ("#EEF0F2", "#33363B"),
 }
-_VERDICT_DEFAULT = ("#E5E7EB", "#64748B")
+_VERDICT_DEFAULT = ("#F4F5F6", "#66666D")
 
 
 def _bin(value: float) -> tuple[str, str]:
@@ -87,15 +90,32 @@ def _lens_value_str(row: PortfolioRow, lens: str) -> str:
     return row.verdict
 
 
+def _pos(x: float, y: float, w: float, h: float, cw: float, gap: float) -> str:
+    """Horizontal geometry in % of the canvas width so the map fills any
+    container width (a px layout left a grey hole on wide screens)."""
+    return (
+        f"left:{x / cw * 100:.3f}%;top:{y:.1f}px;"
+        f"width:calc({w / cw * 100:.3f}% - {gap:.0f}px);"
+        f"height:{max(h - gap, 0):.1f}px;"
+    )
+
+
 def _tile_html(
-    row: PortfolioRow, lens: str, x: float, y: float, w: float, h: float
+    row: PortfolioRow,
+    lens: str,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    cw: float = 1000.0,
 ) -> str:
     bg, fg = lens_color(
         {"pnl": row.pnl, "today": row.today, "verdict": row.verdict}, lens
     )
     area = w * h
-    show = area > 1100
-    big = area > 4200
+    # a label never wraps letter by letter: thin tiles stay unlabelled
+    show = area > 1100 and w >= 46
+    big = area > 4200 and w >= 70
     label = ""
     if show:
         fs = ".9rem" if big else ".68rem"
@@ -120,9 +140,8 @@ def _tile_html(
         "</div>"
     )
     return (
-        f'<div class="pf-tile" '
-        f'style="left:{x:.1f}px;top:{y:.1f}px;width:{max(w - 2, 0):.1f}px;'
-        f'height:{max(h - 2, 0):.1f}px;background:{bg};color:{fg};">{label}{tip}</div>'
+        f'<div class="pf-tile" style="{_pos(x, y, w, h, cw, 2)}'
+        f'background:{bg};color:{fg};">{label}{tip}</div>'
     )
 
 
@@ -155,7 +174,7 @@ def build_treemap_html(
         rects = squarify([r.weight for r in ordered], 0.0, 0.0, width, height)
         for rect in rects:
             r = ordered[rect.index]
-            tiles.append(_tile_html(r, lens, rect.x, rect.y, rect.w, rect.h))
+            tiles.append(_tile_html(r, lens, rect.x, rect.y, rect.w, rect.h, width))
     else:
         by_sec: dict[str, list[PortfolioRow]] = {}
         for r in rows:
@@ -172,8 +191,7 @@ def build_treemap_html(
             sw = sum(x.weight for x in items)
             label = _SECTOR_LABELS.get(name, name)
             tiles.append(
-                f'<div class="pf-sec" style="left:{rect.x:.1f}px;top:{rect.y:.1f}px;'
-                f'width:{rect.w - 3:.1f}px;height:{rect.h - 3:.1f}px;">'
+                f'<div class="pf-sec" style="{_pos(rect.x, rect.y, rect.w, rect.h, width, 3)}">'
                 f'<div class="pf-sechdr"><span>{label}</span>'
                 f"<span>{sw:.0f}%</span></div></div>"
             )
@@ -182,12 +200,14 @@ def build_treemap_html(
                 [r.weight for r in items_sorted],
                 rect.x,
                 rect.y + 16,
-                rect.w - 3,
+                rect.w - 3 * width / 1000.0,
                 rect.h - 3 - 16,
             )
             for ir in inner:
                 tiles.append(
-                    _tile_html(items_sorted[ir.index], lens, ir.x, ir.y, ir.w, ir.h)
+                    _tile_html(
+                        items_sorted[ir.index], lens, ir.x, ir.y, ir.w, ir.h, width
+                    )
                 )
     return (
         f'<div class="pf-stage" style="height:{height:.0f}px;">{"".join(tiles)}</div>'

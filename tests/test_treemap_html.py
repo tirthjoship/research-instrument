@@ -46,3 +46,24 @@ def test_hover_tip_has_exact_numbers() -> None:
     assert "40.0%" in html  # weight
     assert "+75.0%" in html  # lifetime
     assert "+2.0%" in html  # today
+
+
+def test_tiles_are_positioned_in_percent_so_the_map_fills_any_width() -> None:
+    rows = [
+        _row("AAA", "Tech", 60.0, 5, 0, "ok"),
+        _row("BBB", "Tech", 40.0, 5, 0, "ok"),
+    ]
+    html = build_treemap_html(rows, lens="pnl", width=1000.0, height=300.0, flat=True)
+    assert "left:0.000%" in html
+    assert "width:calc(60.000% - 2px)" in html
+    assert "left:0.0px" not in html  # no px left offsets
+
+
+def test_a_sliver_tile_carries_no_wrapped_label() -> None:
+    rows = [
+        _row("BIG", "Tech", 97.0, 5, 0, "ok"),
+        _row("NVDA", "Tech", 3.0, 5, 0, "ok"),
+    ]
+    html = build_treemap_html(rows, lens="pnl", width=1000.0, height=360.0, flat=True)
+    # NVDA's tile is ~30px wide: its ticker appears only in the hover tip
+    assert html.count("NVDA") == 1
