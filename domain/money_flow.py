@@ -4,7 +4,7 @@ A missing fact is None and is never a flag.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import date
 
 INST_CHANGE_FIRE_PCT = -2.0
@@ -37,6 +37,15 @@ class FlowFacts:
     put_call_oi: float | None = None
     eps_revision_30d_pct: float | None = None
     next_earnings: date | None = None
+
+
+def facts_empty(facts: FlowFacts) -> bool:
+    """True when every optional fact is None (throttled or unknown ticker)."""
+    return all(
+        getattr(facts, f.name) is None
+        for f in fields(facts)
+        if f.name not in ("ticker", "facts_as_of")
+    )
 
 
 def accumulation_ratio(

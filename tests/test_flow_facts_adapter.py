@@ -212,3 +212,34 @@ def test_past_as_of_undated_short_interest_dropped() -> None:
         ticker_factory=lambda s: _full(info=info), today=lambda: date(2026, 12, 13)
     ).flow_facts("AAPL", date(2026, 6, 30))
     assert f.short_pct_float is None and f.short_change_pct is None
+
+
+def test_pauses_between_tickers_with_injected_sleep() -> None:
+    """Final review I4: paced fetching, n tickers -> n-1 pauses."""
+    slept: list[float] = []
+    a = YFinanceFlowFactsAdapter(
+        lambda t: _full(),
+        today=lambda: AS_OF,
+        pause_s=0.4,
+        sleep=slept.append,
+    )
+    for t in ("AAA", "BBB", "CCC"):
+        a.flow_facts(t, AS_OF)
+    assert slept == [0.4, 0.4]
+
+
+def test_same_day_cache_skips_refetch_and_pause() -> None:
+    calls: list[str] = []
+    slept: list[float] = []
+
+    def factory(t: str) -> StubTicker:
+        calls.append(t)
+        return _full()
+
+    a = YFinanceFlowFactsAdapter(factory, today=lambda: AS_OF, sleep=slept.append)
+    first = a.flow_facts("AAA", AS_OF)
+    again = a.flow_facts("AAA", AS_OF)
+    assert again == first
+    assert calls == ["AAA"] and slept == []
+    a.flow_facts("AAA", date(2026, 6, 29))  # a different as_of is fetched
+    assert calls == ["AAA", "AAA"] and slept == [0.4]

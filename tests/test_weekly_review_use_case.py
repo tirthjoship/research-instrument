@@ -298,3 +298,14 @@ def test_metrics_record_each_step() -> None:
     assert m["bars_tickers"] == float(len(_universe(HELD)))
     assert m["facts_tickers"] == float(len(HELD))
     assert r.rules_version and r.regime == "NEUTRAL" and r.as_of == "2026-12-11"
+
+
+def test_metrics_count_holdings_with_no_flow_facts() -> None:
+    """Final review I4: throttled/empty FlowFacts are visible as a metric."""
+    from domain.money_flow import FlowFacts
+
+    some = sorted(HELD)[0]
+    facts = {some: FlowFacts(ticker=some, facts_as_of=AS_OF, put_call_oi=0.8)}
+    uc = WeeklyReviewUseCase(FakeDailyBars(_universe(HELD)), FakeFlowFacts(facts))
+    m = _run(uc).metrics
+    assert m["facts_unavailable"] == float(len(HELD) - 1)

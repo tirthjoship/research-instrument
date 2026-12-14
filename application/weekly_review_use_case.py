@@ -19,6 +19,7 @@ from domain.money_flow import (
     FlowFacts,
     accumulation_ratio,
     earnings_this_week,
+    facts_empty,
     flow_deteriorating,
     relative_accumulation,
     revisions_down,
@@ -161,6 +162,10 @@ class WeeklyReviewUseCase:
         flows = {t: self._facts.flow_facts(t, as_of) for t in held}
         metrics["facts_s"] = self._clock() - t0
         metrics["facts_tickers"] = float(len(flows))
+        # Holdings whose every flow fact came back None: makes throttling visible.
+        metrics["facts_unavailable"] = float(
+            sum(1 for f in flows.values() if facts_empty(f))
+        )
 
         t0 = self._clock()
         review = self._analyse(

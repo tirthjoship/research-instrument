@@ -8,17 +8,24 @@ holder rows with a Date Reported <= as_of).
 
 Every lookup is wrapped on its own: a failure leaves that field None and logs
 ``flow_fact_unavailable:{field}`` at DEBUG. NaN/inf facts normalise to None.
+
+Pacing: each ticker costs about six Yahoo calls, so the adapter sleeps
+``pause_s`` between tickers (``sleep`` is injectable for tests). A same-day
+in-memory cache keyed on (ticker, as_of) skips repeat fetches within one
+adapter instance; empty results are not cached, so a throttled ticker is
+retried on the next call.
 """
 
 import logging
 import math
+import time
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
 import yfinance as yf
 
-from domain.money_flow import FlowFacts
+from domain.money_flow import FlowFacts, facts_empty
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +62,29 @@ class YFinanceFlowFactsAdapter:
         self,
         ticker_factory: Callable[[str], Any] = yf.Ticker,
         today: Callable[[], date] = date.today,
+        pause_s: float = 0.4,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._factory = ticker_factory
         self._today = today
+        self._pause_s = pause_s
+        self._sleep = sleep
+        self._fetched_once = False
+        self._cache: dict[tuple[str, date], FlowFacts] = {}
 
     def flow_facts(self, ticker: str, as_of: date) -> FlowFacts:
+        cached = self._cache.get((ticker, as_of))
+        if cached is not None:
+            return cached
+        if self._fetched_once and self._pause_s > 0:
+            self._sleep(self._pause_s)
+        self._fetched_once = True
+        result = self._fetch(ticker, as_of)
+        if not facts_empty(result):
+            self._cache[(ticker, as_of)] = result
+        return result
+
+    def _fetch(self, ticker: str, as_of: date) -> FlowFacts:
         try:
             t = self._factory(ticker)
         except Exception as exc:  # noqa: BLE001
