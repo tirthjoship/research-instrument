@@ -13,6 +13,17 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_synced_screens(tmp_path: Any, monkeypatch: Any) -> None:
+    """Keep tests hermetic: ignore any locally synced data/reports screens."""
+    from adapters.visualization.tabs import research_candidates as rc
+
+    monkeypatch.setattr(rc, "SYNCED_SCREENS_DIR", str(tmp_path / "no_synced"))
+
+
 # ---------------------------------------------------------------------------
 # Shared FakeSt — reused across verdict-contract tests
 # ---------------------------------------------------------------------------

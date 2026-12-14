@@ -94,3 +94,26 @@ def test_render_shows_act_on_and_no_own_verdict(monkeypatch) -> None:  # type: i
     assert "Nothing needs review" not in html
     assert "discipline rule" not in html
     assert "Needs review" not in html
+
+
+def test_book_act_on_count_owner_path_counts_live_trim(
+    tmp_path, monkeypatch  # type: ignore[no-untyped-def]
+) -> None:
+    import json
+
+    import adapters.visualization.advisor_view as av
+    import adapters.visualization.tabs.positions as positions
+
+    trim = {
+        "key": "2026-12-13|trim|MU|TFSA",
+        "kind": "trim",
+        "ticker": "MU",
+        "account_type": "TFSA",
+        "reason": "MU is 16.5% of the book.",
+        "as_of": "2026-12-13",
+    }
+    (tmp_path / "advice.jsonl").write_text(json.dumps(trim) + "\n")
+    monkeypatch.setattr(av, "ledger_source", lambda: (str(tmp_path), None))
+    monkeypatch.setattr(av, "owner_view_allowed", lambda *a, **k: True)
+
+    assert positions._book_act_on_count(False, None) == 1

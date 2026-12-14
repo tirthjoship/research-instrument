@@ -21,6 +21,7 @@ from typing import Any
 
 import streamlit as st
 
+from adapters.visualization import data_loader as _dl
 from adapters.visualization.book_context import (
     SESSION_REPORTS_DIR_KEY,
     SESSION_SAMPLE_REFRESH_REPORTS_KEY,
@@ -1611,6 +1612,22 @@ def build_screen_history_html(history: list[dict[str, object]]) -> str:
 # ---------------------------------------------------------------------------
 
 
+SYNCED_SCREENS_DIR = "data/reports"
+
+
+def pick_us_screen_dir(reports_dir: str, synced_dir: str | None = None) -> str:
+    """The dir holding the newest US screen: ``reports_dir`` unless the synced
+    dir (scripts/sync-screens.sh) has a strictly newer as_of."""
+    synced_dir = synced_dir or SYNCED_SCREENS_DIR
+    primary = _dl.load_latest_screened(reports_dir)
+    synced = _dl.load_latest_screened(synced_dir)
+    if synced is None:
+        return reports_dir
+    if primary is None or str(synced.get("as_of", "")) > str(primary.get("as_of", "")):
+        return synced_dir
+    return reports_dir
+
+
 def build_screen_source_caption(as_of: str, source_dir: str, days: int | None) -> str:
     """Where the screen came from, plus a sync hint once it is over 8 days old."""
     text = f"Screen from {as_of} · {source_dir}"
@@ -1639,6 +1656,7 @@ def render(reports_dir: str | None = None) -> None:
         reports_dir = "data/sample/in"
         screen = load_latest_screened(reports_dir)
     else:
+        reports_dir = pick_us_screen_dir(reports_dir)
         screen = load_combined_screen([reports_dir, "data/sample/ca"])
     if screen is None:
         st.warning(

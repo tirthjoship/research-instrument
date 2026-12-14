@@ -259,3 +259,33 @@ def test_screen_source_caption_stale_hint_after_8_days() -> None:
         "run scripts/sync-screens.sh." in stale
     )
     assert "sync-screens" not in build_screen_source_caption("?", "d", None)
+
+
+def _write_screen(d: Path, as_of: str) -> None:
+    import json
+
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"screen_{as_of}.json").write_text(
+        json.dumps({"as_of": as_of, "candidates": [], "universe_size": 1})
+    )
+
+
+def test_pick_us_screen_dir_prefers_newer_synced_screen(tmp_path: Path) -> None:
+    from adapters.visualization.tabs.research_candidates import pick_us_screen_dir
+
+    sample, synced = tmp_path / "sample", tmp_path / "reports"
+    _write_screen(sample, "2026-12-01")
+    _write_screen(synced, "2026-12-12")
+    assert pick_us_screen_dir(str(sample), str(synced)) == str(synced)
+
+
+def test_pick_us_screen_dir_keeps_primary_when_newer_or_tied(tmp_path: Path) -> None:
+    from adapters.visualization.tabs.research_candidates import pick_us_screen_dir
+
+    sample, synced = tmp_path / "sample", tmp_path / "reports"
+    _write_screen(sample, "2026-12-12")
+    _write_screen(synced, "2026-12-12")
+    assert pick_us_screen_dir(str(sample), str(synced)) == str(sample)
+    _write_screen(sample, "2026-12-13")
+    assert pick_us_screen_dir(str(sample), str(synced)) == str(sample)
+    assert pick_us_screen_dir(str(sample), str(tmp_path / "missing")) == str(sample)
