@@ -23,6 +23,7 @@ import streamlit as st
 from application.advise_use_case import load_explainers
 from application.advisor_ledger import open_advice, resolve_ledger_root, route_subject
 from application.runtime_guard import is_local_runtime
+from domain.advisor import SECTOR_HARD, SECTOR_SOFT, STOCK_HARD, STOCK_SOFT
 
 _KIND_ORDER = ("trim", "route", "glide", "stop_adding", "review")
 # Ruling R10: Act on shows only rule actions. Routes nest under their trims;
@@ -183,9 +184,19 @@ class ActOnRow:
     routes: tuple[str, ...]
     logged: bool
     kind: str
+    # Fractions of the book: the subject's weight and the ADR-069 limits that
+    # apply to it (stock 10/20%, sector 20/35%). None when the reason has no weight.
+    weight: float | None = None
+    soft: float | None = None
+    hard: float | None = None
+    scope: str = ""  # what the weight measures: the stock or its sector
+    subject: str = ""  # the ticker or sector the row is about
 
 
 _WEIGHT = re.compile(r"(\d+(?:\.\d+)?)% of the book")
+_SUBJECT_WEIGHT = re.compile(r"^(.+?) is (\d+(?:\.\d+)?)% of the book")
+_MOONSHOT_CAP = re.compile(r"moonshot name max (\d+(?:\.\d+)?)%")
+_NAMED_LIMIT = re.compile(r"\((?:soft|hard) limit \d+(?:\.\d+)?%\)")
 # Trend-verdict tokens the advisor embeds in reasons, e.g. "NVDA (REVIEW)" or
 # "(REVIEW/TRIM)". Only concentration acts, so Act on never shows them (R10a).
 _VERDICT_TOKEN = re.compile(
@@ -235,6 +246,28 @@ def _headline(item: dict[str, Any]) -> str:
     return f"{_KIND_LABELS.get(kind, kind)} {name}".strip()
 
 
+def _limits(
+    item: dict[str, Any],
+) -> tuple[float | None, float | None, float | None, str]:
+    """(weight, soft, hard, scope) from the reason, using the limit the reason
+    itself names: the moonshot cap (no soft limit), sector limits when the
+    subject is the item's sector, stock limits when it names a soft/hard limit.
+    Anything else draws no bar rather than a guessed one."""
+    reason = str(item.get("reason") or "")
+    m = _SUBJECT_WEIGHT.match(reason)
+    if m is None:
+        return None, None, None, ""
+    subject, weight = m.group(1), round(float(m.group(2)) / 100, 4)
+    cap = _MOONSHOT_CAP.search(reason)
+    if cap:
+        return weight, None, round(float(cap.group(1)) / 100, 4), subject
+    if not _NAMED_LIMIT.search(reason):
+        return None, None, None, ""
+    if item.get("sector") and subject == item.get("sector"):
+        return weight, SECTOR_SOFT, SECTOR_HARD, subject
+    return weight, STOCK_SOFT, STOCK_HARD, subject
+
+
 def act_on_rows(
     items: list[dict[str, Any]],
     voided: set[str],
@@ -263,6 +296,7 @@ def act_on_rows(
     out: list[ActOnRow] = []
     for r in body:
         info = ex.get(str(r.get("explainer") or ""), {})
+        lim = _limits(r)
         out.append(
             ActOnRow(
                 headline=_headline(r),
@@ -273,6 +307,11 @@ def act_on_rows(
                 routes=tuple(routes.get(str(r.get("key")), [])),
                 logged=logged,
                 kind=str(r["kind"]),
+                weight=lim[0],
+                soft=lim[1],
+                hard=lim[2],
+                scope=lim[3],
+                subject=_subject(r),
             )
         )
     return out
@@ -307,19 +346,3 @@ def resolve_act_on(
     preview = [dict(r) for r in review.preview_advice] if review else []
     mode = MODE_SAMPLE if is_sample else MODE_PREVIEW
     return act_on_rows(preview, set(), False, ex), mode
-
-
-def render_act_on(rows: list[ActOnRow], mode: str) -> None:
-    """Compact list: headline, a why expander, routes indented underneath."""
-    st.caption(mode)
-    if not rows:
-        st.caption("Nothing to act on this week.")
-        return
-    for row in rows:
-        st.markdown(f"**{row.headline}**")
-        for route in row.routes:
-            st.markdown(f"&nbsp;&nbsp;&nbsp;&nbsp;{route}")
-        with st.expander("Why"):
-            st.write(row.why)
-            if row.explainer:
-                st.caption(row.explainer)

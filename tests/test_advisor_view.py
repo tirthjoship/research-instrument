@@ -375,44 +375,6 @@ def test_resolve_without_review_and_no_ledger() -> None:
     assert rows == [] and mode.startswith("Sample book")
 
 
-def test_render_act_on_lists_headlines_routes_and_mode(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from adapters.visualization import advisor_view
-
-    calls: list[tuple[str, str]] = []
-
-    class _Ui:
-        def caption(self, t: str) -> None:
-            calls.append(("caption", t))
-
-        def markdown(self, t: str) -> None:
-            calls.append(("markdown", t))
-
-        def write(self, t: str) -> None:
-            calls.append(("write", t))
-
-        def expander(self, t: str) -> "_Ui":
-            calls.append(("expander", t))
-            return self
-
-        def __enter__(self) -> "_Ui":
-            return self
-
-        def __exit__(self, *a: object) -> None:
-            return None
-
-    monkeypatch.setattr(advisor_view, "st", _Ui())
-    rows = advisor_view.act_on_rows(_act_items(), set(), False, {})
-    advisor_view.render_act_on(rows, advisor_view.MODE_PREVIEW)
-    assert calls[0] == ("caption", advisor_view.MODE_PREVIEW)
-    assert ("markdown", "**Trim MU ~5.0 sh in TFSA (≈$5,500)**") in calls
-    assert any("→ VOO in TFSA" in t for k, t in calls if k == "markdown")
-    calls.clear()
-    advisor_view.render_act_on([], advisor_view.MODE_SAMPLE)
-    assert ("caption", "Nothing to act on this week.") in calls
-
-
 def test_review_items_never_reach_act_on() -> None:
     """R10: trend-derived "review" flags are not Act on items."""
     from adapters.visualization.advisor_view import act_on_count, act_on_rows
@@ -467,3 +429,67 @@ def test_glide_headline_built_from_fields() -> None:
         "while it is below target"
     )
     assert "≈" not in heads[1]
+
+
+def test_act_on_rows_carry_weight_and_the_limits_that_apply() -> None:
+    from adapters.visualization.advisor_view import act_on_rows
+
+    items = [
+        {
+            "key": "k1",
+            "kind": "stop_adding",
+            "ticker": "AAPL",
+            "sector": None,
+            "reason": "AAPL is 12.1% of the book (soft limit 10%); stop adding.",
+        },
+        {
+            "key": "k2",
+            "kind": "trim",
+            "ticker": "MU",
+            "sector": "Information Technology",
+            "shares": 5.0,
+            "amount_cad": 5476.0,
+            "account_type": "TFSA",
+            "reason": "Information Technology is 48.0% of the book (hard limit 35%); "
+            "trim one third of the excess.",
+        },
+        {"key": "k3", "kind": "glide", "ticker": "SOUN", "reason": "candidate"},
+    ]
+    rows = {
+        r.headline.split()[1].rstrip(":"): r for r in act_on_rows(items, set(), True)
+    }
+    aapl = next(r for r in rows.values() if "AAPL" in r.headline)
+    mu = next(r for r in rows.values() if "MU" in r.headline)
+    soun = next(r for r in rows.values() if "SOUN" in r.headline)
+    assert (aapl.weight, aapl.soft, aapl.hard) == (0.121, 0.10, 0.20)
+    assert (mu.weight, mu.soft, mu.hard) == (0.48, 0.20, 0.35)
+    assert soun.weight is None and soun.hard is None
+    assert (aapl.scope, aapl.subject) == ("AAPL", "AAPL")
+    assert (mu.scope, mu.subject) == ("Information Technology", "MU")
+
+
+def test_moonshot_stop_adding_bar_uses_the_moonshot_cap_not_stock_limits() -> None:
+    from adapters.visualization.advisor_view import act_on_rows
+
+    item = {
+        "key": "m1",
+        "kind": "stop_adding",
+        "ticker": "SOUN",
+        "sector": None,
+        "reason": "SOUN is 4.0% of the book (moonshot name max 3%); stop adding.",
+    }
+    (row,) = act_on_rows([item], set(), True)
+    assert (row.weight, row.soft, row.hard) == (0.04, None, 0.03)
+
+
+def test_reason_without_a_known_limit_draws_no_bar() -> None:
+    from adapters.visualization.advisor_view import act_on_rows
+
+    item = {
+        "key": "x",
+        "kind": "stop_adding",
+        "ticker": "Q",
+        "reason": "Q is 5.0% of the book.",
+    }
+    (row,) = act_on_rows([item], set(), True)
+    assert row.weight is None and row.hard is None

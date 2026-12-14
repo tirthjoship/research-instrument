@@ -17,11 +17,7 @@ from typing import Any
 
 import streamlit as st
 
-from adapters.visualization.advisor_view import (
-    ledger_source,
-    render_act_on,
-    resolve_act_on,
-)
+from adapters.visualization.advisor_view import ActOnRow, ledger_source, resolve_act_on
 from adapters.visualization.book_context import (
     SAMPLE_REVIEW_PATH,
     SESSION_BRIEF_PATH_KEY,
@@ -34,15 +30,21 @@ from adapters.visualization.book_context import (
     UIBookContext,
     resolve_ui_book_context,
 )
-from adapters.visualization.card_fetch import fetch_card, window_returns
+from adapters.visualization.card_fetch import fetch_card
 from adapters.visualization.components.decision_card import _case_html
 from adapters.visualization.components.evidence_chip import render_evidence_chip
 from adapters.visualization.components.onboarding import render_book_banner_html
-from adapters.visualization.components.review_cards import (
-    idea_card_html,
-    look_into_card_html,
-    review_header_html,
-    show_all_rows,
+from adapters.visualization.components.review_board import (
+    BOARD_CSS,
+    board_header_html,
+    detail_facts_html,
+    detail_header_html,
+    detail_side_html,
+    ideas_table_html,
+    kpi_tiles_html,
+    monitor_board_html,
+    sector_strip_html,
+    trend_figure,
 )
 from adapters.visualization.data_loader import (
     load_brief_summary,
@@ -554,37 +556,70 @@ def _start_look_into_case_fetch(
     return cards
 
 
-def _render_look_into(review: WeeklyReview, reports_dir: str) -> None:
+def _grid_order(review: WeeklyReview) -> list[Any]:
+    """Ranked look-into holdings first, then the rest by weight (as the grid)."""
+    return sorted(review.holdings, key=lambda h: (h.rank or 99, -h.weight))
+
+
+def _render_case(ticker: str) -> None:
+    cases: dict[str, Any] = st.session_state.get(_HOME_CASES_KEY, {})
+    with st.expander(_LOOK_INTO_CASE_TITLE):
+        case = cases.get(ticker, _CASE_PENDING)
+        if case is _CASE_PENDING:
+            st.caption("⟳ Case loading in the background — it appears here when ready.")
+        else:
+            st.markdown(_case_html(case), unsafe_allow_html=True)
+
+
+def _render_detail(
+    review: WeeklyReview, rows: list[ActOnRow], reports_dir: str
+) -> None:
+    """One holding in depth: chart, money flow, limits, drivers, its case."""
     n = len(review.look_into)
     st.markdown(
-        f'<div class="ri-sec">LOOK INTO — {n} TO RESEARCH THIS WEEK</div>',
+        f'<div class="ri-sec">LOOK INTO — {n} TO RESEARCH THIS WEEK · '
+        f"PICK ANY HOLDING</div>",
         unsafe_allow_html=True,
     )
-    if not n:
-        st.caption("Nothing ranked to look into this week.")
+    order = _grid_order(review)
+    if not order:
+        st.caption("No holdings in this review.")
         return
-    cards = _start_look_into_case_fetch(review, reports_dir)
-    _render_case_fetch_status_fragment(cards)
-    cases: dict[str, Any] = st.session_state.get(_HOME_CASES_KEY, {})
-    by_ticker = {h.ticker: h for h in review.holdings}
-    clusters = {c.id: c for c in review.clusters}
-    for ticker in review.look_into:
-        h = by_ticker.get(ticker)
-        if h is None:
-            continue
-        cluster = clusters.get(h.cluster_id)
-        st.markdown(
-            look_into_card_html(h, cluster, cluster.members if cluster else ()),
-            unsafe_allow_html=True,
-        )
-        with st.expander(_LOOK_INTO_CASE_TITLE):
-            case = cases.get(ticker, _CASE_PENDING)
-            if case is _CASE_PENDING:
-                st.caption(
-                    "⟳ Case loading in the background — it appears here when ready."
+    if n:
+        cards = _start_look_into_case_fetch(review, reports_dir)
+        _render_case_fetch_status_fragment(cards)
+    ranks = {h.ticker: h.rank for h in order}
+    default = review.look_into[0] if review.look_into else order[0].ticker
+    pick = st.segmented_control(
+        "Holding",
+        options=[h.ticker for h in order],
+        default=default,
+        format_func=lambda t: f"#{ranks[t]} {t}" if ranks.get(t) else t,
+        key="home_detail_pick",
+        label_visibility="collapsed",
+    )
+    ticker = pick or default
+    h = next(x for x in order if x.ticker == ticker)
+    group = next((c for c in review.clusters if c.id == h.cluster_id), None)
+    with st.container(border=True):
+        st.markdown(detail_header_html(h), unsafe_allow_html=True)
+        left, right = st.columns([1.55, 1], gap="large")
+        with left:
+            fig = trend_figure(h)
+            if fig is not None:
+                st.plotly_chart(
+                    fig,
+                    width="stretch",
+                    config={"displayModeBar": False},
+                    key=f"home_trend_{h.ticker}",
                 )
-            else:
-                st.markdown(_case_html(case), unsafe_allow_html=True)
+            st.markdown(detail_facts_html(h), unsafe_allow_html=True)
+        with right:
+            st.markdown(
+                detail_side_html(h, review, group, rows), unsafe_allow_html=True
+            )
+        if h.ticker in review.look_into:
+            _render_case(h.ticker)
 
 
 def _ideas_caption(summary: dict[str, Any]) -> str:
@@ -604,47 +639,31 @@ def _render_ideas(review: WeeklyReview, summary: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
     st.caption(_ideas_caption(summary))
-    if not review.ideas:
-        st.caption("No screen ideas this week.")
-    for idea in review.ideas:
-        st.markdown(idea_card_html(idea), unsafe_allow_html=True)
+    st.markdown(ideas_table_html(review.ideas), unsafe_allow_html=True)
 
 
-def _render_show_all(review: WeeklyReview) -> None:
-    with st.expander(f"Show all {len(review.holdings)} holdings"):
-        st.dataframe(show_all_rows(review), hide_index=True)
-
-
-def _render_act_on(ctx: UIBookContext, review: WeeklyReview) -> None:
-    st.markdown('<div class="ri-sec">ACT ON</div>', unsafe_allow_html=True)
+def _render_board(
+    ctx: UIBookContext,
+    summary: dict[str, Any],
+    review: WeeklyReview,
+    reports_dir: str,
+) -> None:
+    """Header, KPI tiles, sector strip, the grid beside Act on, then detail."""
+    label = "Sample book · at close" if ctx.is_sample else "Your book · at close"
+    st.markdown(
+        BOARD_CSS
+        + board_header_html(review, label)
+        + kpi_tiles_html(review)
+        + sector_strip_html(review),
+        unsafe_allow_html=True,
+    )
     local, token = (None, None) if ctx.is_sample else ledger_source()
     rows, mode = resolve_act_on(
         ctx.is_sample, review, local, token, date.today().isoformat()[:7]
     )
-    render_act_on(rows, mode)
-
-
-def _render_review_header(summary: dict[str, Any], review: WeeklyReview) -> None:
-    macro = summary.get("macro") or {}
-    spy_beta = (macro.get("net_beta_by_factor") or {}).get("SPY")
-    sys_share = macro.get("systematic_share")
-    enb = macro.get("enb")
-    vs_market = summary.get("vs_market_1y") or _compute_vs_market_1y(
-        summary.get("holdings", [])
-    )
-    st.markdown(
-        review_header_html(
-            review.as_of,
-            review.regime,
-            vs_market,
-            float(sys_share) if sys_share is not None else None,
-            float(enb) if enb is not None else None,
-            float(spy_beta) if spy_beta is not None else None,
-            len(review.data_gaps),
-            brief_as_of=str(summary.get("as_of", "")) or None,
-        ),
-        unsafe_allow_html=True,
-    )
+    st.markdown(monitor_board_html(review, rows, mode), unsafe_allow_html=True)
+    _render_detail(review, rows, reports_dir)
+    _render_ideas(review, summary)
 
 
 def _evidence_record_row_html(
@@ -825,42 +844,6 @@ def _handle_onboarding() -> None:
                     _stage_csv_upload(uploaded)
 
 
-def _compute_vs_market_1y(holdings: list[dict[str, Any]]) -> float | None:
-    """Compute approximate portfolio 1Y return minus SPY 1Y return.
-
-    Uses 252-day window returns (index 4 from window_returns).
-    Returns None if SPY data unavailable or no holdings have history.
-    """
-    from adapters.visualization.price_cache import fetch_price_history  # noqa: PLC0415
-
-    spy_hist = fetch_price_history("SPY") or {}
-    spy_closes: list[float] = spy_hist.get("closes") or []
-    spy_rets = window_returns(spy_closes)
-    if len(spy_rets) < 5 or spy_rets[4] is None:
-        return None
-    spy_1y = spy_rets[4]
-
-    weighted_returns: list[float] = []
-    weights: list[float] = []
-    for h in holdings:
-        ticker = h.get("ticker", "")
-        if not ticker:
-            continue
-        book_val = float(h.get("book_value") or h.get("cost_basis") or 1.0)
-        hist = fetch_price_history(ticker) or {}
-        closes: list[float] = hist.get("closes") or []
-        rets = window_returns(closes)
-        if len(rets) >= 5 and rets[4] is not None:
-            weighted_returns.append(float(rets[4]) * book_val)
-            weights.append(book_val)
-
-    if not weights:
-        return None
-
-    portfolio_1y = sum(weighted_returns) / sum(weights)
-    return round(portfolio_1y - spy_1y, 2)
-
-
 def render(
     path: str | None = None,
     adherence_path: str = _ADHERENCE_PATH,
@@ -916,10 +899,9 @@ def render(
         return
 
     days = staleness_days(summary.get("as_of", ""))
-    if ctx.is_sample:
-        # Ruling R11: the committed sample is a fixed snapshot, not a stale book.
-        st.caption(f"Sample data as of {summary.get('as_of', '')}")
-    elif days is not None and days > 8:
+    # Ruling R11: the committed sample is a fixed snapshot, not a stale book;
+    # the board header carries its date.
+    if not ctx.is_sample and days is not None and days > 8:
         st.error(
             f"Brief is {days} days old — run "
             "`python -m application.cli weekly-brief` for a fresh one."
@@ -941,14 +923,11 @@ def render(
             "week's Act on, Look into and Ideas."
         )
     else:
-        _render_review_header(summary, review)
-        _render_act_on(ctx, review)
-        _render_look_into(review, reports_dir)
-        _render_ideas(review, summary)
-        _render_show_all(review)
+        _render_board(ctx, summary, review, reports_dir)
 
-    # Credibility panel: reference material after the review.
-    st.markdown(_home_evidence_record_html(), unsafe_allow_html=True)
+    # Credibility panel: reference material after the review, collapsed.
+    with st.expander("What we know · don't know · still testing"):
+        st.markdown(_home_evidence_record_html(), unsafe_allow_html=True)
 
     md = load_weekly_brief(path.replace("brief_summary.json", "weekly_brief.md"))
     if md:

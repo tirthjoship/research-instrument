@@ -351,12 +351,16 @@ def test_home_render_shows_door_and_review_header_together(tmp_path) -> None:  #
         patch.object(st, "dataframe"),
         patch.object(st, "progress"),
         patch.object(wb, "_launch_case_fetcher", lambda *a, **k: None),
-        patch.object(wb, "_compute_vs_market_1y", lambda h: None),
     ):
         wb.render(path=str(p), reports_dir=str(tmp_path))
     html = "\n".join(captured)
     assert "Sample book" in html, "Book banner must be present with a review"
-    assert "Week of 2026-12-13" in html, "Review header must also be present"
+    sample_as_of = json.loads(Path("data/sample/weekly_review.json").read_text())[
+        "as_of"
+    ]
+    from adapters.visualization.components.review_board import week_label
+
+    assert week_label(sample_as_of) in html, "Review header must also be present"
     assert "YOUR BOOK" not in html  # the 4-vital strip is gone
 
 
@@ -399,9 +403,7 @@ def test_implied_cost_none_when_unrealized_none() -> None:
 
 def test_window_returns_basic() -> None:
     """window_returns with 200 closes returns a 4-tuple for (7,30,90,180)."""
-    from adapters.visualization.tabs.weekly_brief import (
-        window_returns,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import window_returns
 
     closes = [float(100 + i * 0.1) for i in range(200)]
     result = window_returns(closes)
@@ -410,9 +412,7 @@ def test_window_returns_basic() -> None:
 
 def test_window_returns_values_correct() -> None:
     """7d return from 200 closes of known values is calculable."""
-    from adapters.visualization.tabs.weekly_brief import (
-        window_returns,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import window_returns
 
     # All closes are 100 except last 8 which rise by 1 each
     closes = [100.0] * 192 + [101.0, 102.0, 103.0, 104.0, 105.0, 106.0, 107.0, 108.0]
@@ -423,9 +423,7 @@ def test_window_returns_values_correct() -> None:
 
 def test_window_returns_short_history_skips_unavailable() -> None:
     """With only 10 closes, windows >10 must be absent (not fabricated)."""
-    from adapters.visualization.tabs.weekly_brief import (
-        window_returns,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import window_returns
 
     closes = [float(100 + i) for i in range(10)]  # only 10 days
     result = window_returns(closes)
@@ -437,9 +435,7 @@ def test_window_returns_short_history_skips_unavailable() -> None:
 
 def test_window_returns_empty_closes() -> None:
     """Empty closes → empty tuple."""
-    from adapters.visualization.tabs.weekly_brief import (
-        window_returns,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import window_returns
 
     result = window_returns([])
     assert result == ()
@@ -513,7 +509,7 @@ def test_fetch_card_analyst_key_mapping_lights_analysts_square() -> None:
 
 def test_window_returns_five_values_for_long_series() -> None:
     """window_returns with windows=(7,30,90,180,252) and 300 closes returns 5 values."""
-    from adapters.visualization.tabs.weekly_brief import window_returns
+    from adapters.visualization.card_fetch import window_returns
 
     closes = [float(i) for i in range(1, 302)]  # 301 elements, all windows available
     result = window_returns(closes, windows=(7, 30, 90, 180, 252))
@@ -525,7 +521,7 @@ def test_window_returns_five_values_for_long_series() -> None:
 
 def test_window_returns_skips_1y_for_short_series() -> None:
     """window_returns with a 100-close series skips the 252 window (returns 4 values)."""
-    from adapters.visualization.tabs.weekly_brief import window_returns
+    from adapters.visualization.card_fetch import window_returns
 
     closes = [
         float(i) for i in range(1, 102)
@@ -541,7 +537,7 @@ def test_window_returns_default_includes_252() -> None:
     """After FIX 2, window_returns() default windows tuple includes 252."""
     import inspect
 
-    from adapters.visualization.tabs.weekly_brief import window_returns
+    from adapters.visualization.card_fetch import window_returns
 
     sig = inspect.signature(window_returns)
     default_windows = sig.parameters["windows"].default
@@ -1760,7 +1756,6 @@ def _home_app() -> None:
     from adapters.visualization.tabs import weekly_brief as wb
 
     wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
-    wb._compute_vs_market_1y = lambda h: None  # type: ignore[assignment]
     wb._handle_onboarding = lambda: None  # type: ignore[assignment]
     wb.render()
 
@@ -1825,7 +1820,6 @@ def _review_home_app() -> None:
     from adapters.visualization.tabs import weekly_brief as wb
 
     wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
-    wb._compute_vs_market_1y = lambda h: None  # type: ignore[assignment]
     wb._handle_onboarding = lambda: None  # type: ignore[assignment]
     wb.render()
 
@@ -1849,27 +1843,46 @@ def _all_text(at) -> list[str]:  # type: ignore[no-untyped-def]
     return out
 
 
-def test_home_review_sections_in_order_with_five_look_into_cards() -> None:
+def test_home_board_in_order_grid_then_detail_then_ideas() -> None:
     at = _run_review_home()
     md = [str(m.value) for m in at.markdown]
 
-    def idx(label: str) -> int:
-        return next(i for i, v in enumerate(md) if "ri-sec" in v and label in v)
+    def idx(marker: str) -> int:
+        return next(i for i, v in enumerate(md) if marker in v)
 
-    assert idx("ACT ON") < idx("LOOK INTO") < idx("IDEAS")
-    cards = [v for v in md if 'data-card="look-into"' in v]
-    assert len(cards) == 5
+    assert idx('data-kpi="Over a limit"') < idx('data-grid="holdings"')
+    assert idx('data-grid="holdings"') < idx("LOOK INTO") < idx('data-table="ideas"')
+    grid = md[idx('data-grid="holdings"')]
+    assert grid.count("data-row=") == 10
+    assert grid.index('data-panel="act-on"') < grid.index('data-grid="holdings"')
+    # The detail opens on the first look-into holding, with its case expander.
+    assert any('data-detail="JPM"' in v for v in md)
+    assert len(at.get("plotly_chart")) == 1
     case_expanders = [
         e for e in at.expander if e.label == "The case — Google AI, from cited sources"
     ]
-    assert len(case_expanders) == 5
-    assert any(e.label == "Show all 10 holdings" for e in at.expander)
-    assert len(at.dataframe) == 1
+    assert len(case_expanders) == 1
+    assert not any(e.label.startswith("Show all") for e in at.expander)
+    assert any(
+        e.label == "What we know · don't know · still testing" for e in at.expander
+    )
     for text in _all_text(at):
         assert "NEEDS REVIEW" not in text
         assert "cleared of 0" not in text
         assert "How Verdicts Are Decided" not in text
         assert "A research instrument that knows when not to call it" not in text
+
+
+def test_home_detail_follows_the_picked_holding() -> None:
+    at = _run_review_home()
+    at.segmented_control(key="home_detail_pick").set_value("TSLA").run()
+    assert not at.exception, at.exception
+    md = [str(m.value) for m in at.markdown]
+    assert any('data-detail="TSLA"' in v for v in md)
+    # TSLA is not on the look-into list, so it has no case to open.
+    assert not any(
+        e.label == "The case — Google AI, from cited sources" for e in at.expander
+    )
 
 
 def test_home_review_ideas_caption_names_the_brief_screen() -> None:
@@ -1892,8 +1905,8 @@ def test_ideas_caption_without_brief_date() -> None:
 
 def test_home_sample_act_on_is_preview_never_ledger() -> None:
     at = _run_review_home()
-    caps = [str(c.value) for c in at.caption]
-    assert "Sample book — illustration, nothing logged" in caps
+    md = [str(m.value) for m in at.markdown]
+    assert any("Sample book — illustration, nothing logged" in v for v in md)
 
 
 def test_home_without_review_shows_run_brief_cta(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -2016,49 +2029,42 @@ def test_load_weekly_review_cache_sees_rewritten_file(tmp_path) -> None:  # type
 # --- Task 9 fix round 1 ------------------------------------------------------
 
 
-def _act_on_texts(at) -> list[str]:  # type: ignore[no-untyped-def]
-    """Markdown values between the ACT ON and LOOK INTO section headings."""
+def _act_on_panel(at) -> str:  # type: ignore[no-untyped-def]
+    """The Act-on side panel's HTML (it shares a block with the grid)."""
     md = [str(m.value) for m in at.markdown]
-    start = next(i for i, v in enumerate(md) if "ri-sec" in v and "ACT ON" in v)
-    end = next(i for i, v in enumerate(md) if "ri-sec" in v and "LOOK INTO" in v)
-    return md[start:end]
+    block = next(v for v in md if 'data-panel="act-on"' in v)
+    return block[
+        block.index('data-panel="act-on"') : block.index('data-grid="holdings"')
+    ]
 
 
 def test_sample_act_on_has_no_review_flags() -> None:
     at = _run_review_home()
-    texts = _act_on_texts(at)
-    assert texts, "ACT ON section expected"
-    assert not any(t.startswith("**Review ") for t in texts)
-    tokens = ("(TRIM)", "(REVIEW)", "(REDUCE)")
-    for t in texts:
-        for token in tokens:
-            assert token not in t, (token, t)
-    why = [e for e in at.expander if e.label == "Why"]
-    assert why, "Act on rows keep their Why expanders"
-    for e in why:
-        for kind in ("markdown", "caption"):
-            for child in getattr(e, kind):
-                for token in tokens:
-                    assert token not in str(child.value), (token, child.value)
+    panel = _act_on_panel(at)
+    assert 'data-act="review"' not in panel and ">review<" not in panel
+    for token in ("(TRIM)", "(REVIEW)", "(REDUCE)"):
+        assert token not in panel
 
 
 def test_sample_home_act_on_rows_match_act_on_count() -> None:
     """R10a: My Portfolio's hero count equals the rows Home lists."""
+    import re
+
     import adapters.visualization.tabs.positions as positions
     from adapters.visualization.data_loader import load_weekly_review
 
-    at = _run_review_home()
-    headlines = [t for t in _act_on_texts(at) if t.startswith("**")]
+    panel = _act_on_panel(_run_review_home())
+    shown = int(re.search(r'data-count="(\d+)"', panel).group(1))  # type: ignore[union-attr]
+    listed = panel.count("data-act=") + panel.count('class="chip stop"')
     review = load_weekly_review("data/sample/weekly_review.json")
-    assert len(headlines) == positions._book_act_on_count(True, review)
-    glide = [h for h in headlines if h.startswith("**Glide ")]
-    assert glide and all(": " in h for h in glide)
+    assert shown == listed == positions._book_act_on_count(True, review)
+    assert 'data-act="glide"' in panel
 
 
-def test_sample_stale_brief_is_a_caption_not_an_error() -> None:
+def test_sample_stale_brief_is_not_an_error() -> None:
     at = _run_review_home()
     assert not any("days old" in str(e.value) for e in at.error)
-    assert "Sample data as of 2026-07-19" in [str(c.value) for c in at.caption]
+    assert not any("Sample data as of" in str(c.value) for c in at.caption)
 
 
 def test_uploaded_stale_brief_keeps_the_error(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -2081,10 +2087,11 @@ def test_uploaded_stale_brief_keeps_the_error(tmp_path) -> None:  # type: ignore
     assert not any("Sample data as of" in str(c.value) for c in at.caption)
 
 
-def test_header_tiles_note_older_brief_date() -> None:
+def test_header_tiles_come_from_this_weeks_review_not_the_old_brief() -> None:
     at = _run_review_home()
     header = next(str(m.value) for m in at.markdown if "Week of" in str(m.value))
-    assert "(brief as of 2026-07-19)" in header
+    assert "brief as of" not in header and "2026-07-19" not in header
+    assert 'data-kpi="Over a limit"' in header
 
 
 def test_building_review_shown_while_rebuild_runs(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -2115,7 +2122,6 @@ def _seeded_cases_app() -> None:
     from domain.case_models import CaseResult
 
     wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
-    wb._compute_vs_market_1y = lambda h: None  # type: ignore[assignment]
     wb._handle_onboarding = lambda: None  # type: ignore[assignment]
     if wb._HOME_CASES_KEY not in st.session_state:
         st.session_state[wb._HOME_CASES_KEY] = {
@@ -2132,16 +2138,19 @@ def test_look_into_case_stubs_are_honest_and_buttonless() -> None:
     at = AppTest.from_function(_seeded_cases_app, default_timeout=60)
     at.run()
     assert not at.exception, at.exception
-    cases = [
-        e for e in at.expander if e.label == "The case — Google AI, from cited sources"
-    ]
-    bodies = [" ".join(str(m.value) for m in e.markdown) for e in cases]
-    assert "No cited evidence found" in bodies[0]  # JPM: fetch failed
-    assert "No cited evidence found" in bodies[1]  # V: data gap
-    for b in bodies:
-        assert "loads when you open this card" not in b.lower()
-    pending = [" ".join(str(c.value) for c in e.caption) for e in cases[2:]]
-    assert all("loading in the background" in p for p in pending)
+    title = "The case — Google AI, from cited sources"
+
+    def case_text(ticker: str) -> str:
+        at.segmented_control(key="home_detail_pick").set_value(ticker).run()
+        assert not at.exception, at.exception
+        (case,) = [e for e in at.expander if e.label == title]
+        return " ".join(str(m.value) for m in (*case.markdown, *case.caption))
+
+    assert "No cited evidence found" in case_text("JPM")  # fetch failed
+    assert "No cited evidence found" in case_text("V")  # data gap
+    pending = case_text("BRK-B")
+    assert "loading in the background" in pending
+    assert "loads when you open this card" not in pending.lower()
     labels = [str(b.label).lower() for b in at.button]
     assert not any("fetch" in lb or "refresh" in lb for lb in labels)
 
