@@ -25,7 +25,6 @@ from application.personal_case_facts import (
     personal_case_extra_facts,
     personal_case_news,
 )
-from domain.discipline import Verdict
 
 #: st.session_state key holding the ticker to show in the inspect panel, or
 #: absent/None when closed. Native Streamlit state only — never a URL query
@@ -38,6 +37,17 @@ PORTFOLIO_INSPECT_STATE_KEY = "pf_inspect_ticker"
 #: PORTFOLIO_INSPECT_STATE_KEY would leave the selectbox still showing the
 #: old ticker, which would immediately re-derive and reopen the panel.
 PORTFOLIO_INSPECT_PICKER_KEY = "pf_inspect_picker"
+
+#: What each concentration status (ADR-069) means, shown as the card's
+#: "What this means" line.
+_CONCENTRATION_MEANS = {
+    "trim": "Over a hard concentration limit (stock or its sector) — the "
+    "sized step is under Act on on Home.",
+    "stop adding": "Over a soft concentration limit (stock or its sector) — "
+    "stop adding.",
+    "ok": "Within the concentration limits.",
+    "—": "Concentration status: data unavailable.",
+}
 
 
 def resolve_case(
@@ -85,8 +95,9 @@ def resolve_case(
 def build_detail_header_html(row: PortfolioRow) -> str:
     """Pure HTML builder for the inspect-panel header strip.
 
-    Shows ticker, sector, weight, lifetime P&L, and today's change.
-    The verdict field is embedded in the panel title for screen-reader / search.
+    Shows ticker, sector, weight, lifetime P&L, and today's change. The
+    ``verdict`` field carries what the caller passes: My Portfolio passes the
+    weekly review's concentration status (ADR-069), never the trend verdict.
     """
     pnl_c = "#16A34A" if row.pnl >= 0 else "#DC2626"
     today_c = "#16A34A" if row.today >= 0 else "#DC2626"
@@ -111,7 +122,9 @@ def build_detail_header_html(row: PortfolioRow) -> str:
 
 def render_inspect_body(row: PortfolioRow, reports_dir: str | None = None) -> None:
     """Render just the evidence card content (live fetch) — no header, no
-    close button. Used both by render_inspect_detail() (standalone panel,
+    close button. ``row.verdict`` is the concentration status (trim / stop
+    adding / ok / —); the trend verdict is never shown or fed to the case.
+    Used both by render_inspect_detail() (standalone panel,
     needs its own header/close) and directly inside an st.expander (the
     expander's own label/toggle already provides both, matching Home tab's
     render_collapsed_row + st.expander pattern)."""
@@ -123,25 +136,24 @@ def render_inspect_body(row: PortfolioRow, reports_dir: str | None = None) -> No
         hist = fetch_price_history(row.ticker) or {}
         closes = hist.get("closes") if isinstance(hist, dict) else None
         rets = window_returns(list(closes) if closes else [])
-        try:
-            verdict = Verdict(row.verdict)
-        except ValueError:
-            verdict = Verdict.REVIEW
+        status = row.verdict or "—"
+        means = _CONCENTRATION_MEANS.get(status, _CONCENTRATION_MEANS["—"])
         # Google-AI case: cache-first lazy fetch, DATA-GAP (None) on any failure
         case = resolve_case(
             row.ticker,
             card,
-            verdict=row.verdict,
-            why=row.why,
+            verdict=f"concentration {status}",
+            why=means,
             reports_dir=reports_dir,
         )
         html = render_expanded_card(
             card,
             case=case,
-            verdict=verdict,
+            verdict=None,
+            status_label=status,
             name=row.ticker,
             unrealized_pct=row.pnl,
-            means=row.why or "Discipline review prompt — not a forecast.",
+            means=means,
             price=live_price,
             cost=cost,
             returns=rets,
@@ -154,8 +166,8 @@ def render_inspect_body(row: PortfolioRow, reports_dir: str | None = None) -> No
         st.session_state["analyze_ticker"] = row.ticker
         st.info(f"{row.ticker} pre-filled — open the Stock Analysis tab.")
     st.caption(
-        f"↗ {row.ticker} also appears in the Weekly Brief (Home tab) "
-        "when the discipline rule flags it."
+        f"↗ Concentration trims and stop-adding steps for {row.ticker} "
+        "are listed under Act on (Home tab)."
     )
 
 

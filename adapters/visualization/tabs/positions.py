@@ -151,8 +151,11 @@ def render(db_path: str = DB_PATH) -> None:
     rows = enrich_holdings(holdings, prices, infos, brief_by_ticker)
     review = load_weekly_review(ctx.review_path)
     status = _concentration_status(review)
+    # The trend verdict and its why text never render on My Portfolio: the
+    # glance tiles, the table and the inspect panel all read the weekly
+    # review's concentration status (ADR-069) instead.
     glance_rows = [
-        dataclasses.replace(r, verdict=status.get(r.ticker, "—")) for r in rows
+        dataclasses.replace(r, verdict=status.get(r.ticker, "—"), why="") for r in rows
     ]
     book_value = sum(r.value for r in rows)
     cost = sum(r.cost for r in rows)
@@ -186,7 +189,11 @@ def render(db_path: str = DB_PATH) -> None:
         "Colour by",
         LENSES,
         horizontal=True,
-        format_func=lambda x: {"pnl": "P&L", "today": "Today", "verdict": "Verdict"}[x],
+        format_func=lambda x: {
+            "pnl": "P&L",
+            "today": "Today",
+            "verdict": "Concentration",
+        }[x],
         key="pf_lens",
         label_visibility="collapsed",
     )
@@ -212,7 +219,7 @@ def render(db_path: str = DB_PATH) -> None:
 
     inspect = st.session_state.get(PORTFOLIO_INSPECT_STATE_KEY)
     if inspect:
-        match = next((r for r in rows if r.ticker == inspect), None)
+        match = next((r for r in glance_rows if r.ticker == inspect), None)
         if match:
             render_inspect_detail(match, reports_dir)
 
@@ -248,7 +255,7 @@ def render(db_path: str = DB_PATH) -> None:
         query=query or "",
         show_more=show_more,
     )
-    view = apply_table_state(rows, state)
+    view = apply_table_state(glance_rows, state)
     PAGE = 10
     total_pages = max(1, (len(view) + PAGE - 1) // PAGE)
     page = st.number_input("Page", 1, total_pages, 1, key="pf_page")
