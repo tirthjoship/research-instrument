@@ -1,217 +1,56 @@
 {
-  "as_of": "2026-07-17",
+  "as_of": "2026-12-12",
   "cases": {
-    "CM.TO": {
-      "in_favor": [
-        {
-          "text": "The stock exhibits strong momentum (12-1).",
-          "source": "p80"
-        },
-        {
-          "text": "It demonstrates strong value (1/PE).",
-          "source": "p83"
-        },
-        {
-          "text": "The company is a subject in discussions comparing it as a better value option against peers.",
-          "source": "Zacks | ITUB vs. CM: Which Stock Is the Better Value Option?"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "The company settled a class action for $10 million.",
-          "source": "Financial Post | CIBC agrees to pay $10 million to settle NSF class action"
-        }
-      ],
-      "data_gap": false
-    },
-    "RY.TO": {
-      "in_favor": [
-        {
-          "text": "The stock has strong momentum (12-1).",
-          "source": "p83"
-        },
-        {
-          "text": "It shows exceptional low volatility.",
-          "source": "p90"
-        }
-      ],
-      "to_watch": [],
-      "data_gap": false
-    },
-    "BNS.TO": {
-      "in_favor": [
-        {
-          "text": "The company shows exceptional analyst dispersion.",
-          "source": "p90"
-        },
-        {
-          "text": "It has strong value (1/PE).",
-          "source": "p80"
-        },
-        {
-          "text": "The stock exhibits strong low volatility.",
-          "source": "p87"
-        },
-        {
-          "text": "Bank of Nova Scotia disclosed a 7.7% stake in TeraWulf and a 5.62% position in CleanSpark.",
-          "source": "Blockspace | Bank of Nova Scotia discloses 7.7% TeraWulf stake and 5.62% CleanSpark position"
-        },
-        {
-          "text": "Scotiabank is teaming up with other Canadian companies to address their AI needs efficiently.",
-          "source": "Financial Post | Scotiabank teams up with other Canadian companies to meet their AI needs faster, cheaper"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "The company's quality (ROE/margin) is weak.",
-          "source": "p30"
-        },
-        {
-          "text": "The TSX index experienced a drop, with financial losses contributing to the decline.",
-          "source": "MT Newswires | TSX Closer: Index Drops as Financial, Mining Losses Outweigh Energy Surge; US-Iran Fighting Hikes Inflation Fears"
-        }
-      ],
-      "data_gap": false
-    },
-    "TD.TO": {
-      "in_favor": [
-        {
-          "text": "The stock displays exceptional momentum (12-1).",
-          "source": "p93"
-        },
-        {
-          "text": "It has strong low volatility.",
-          "source": "p80"
-        },
-        {
-          "text": "QCAD added TD as a reserve custodian in an effort to expand Canadian adoption.",
-          "source": "CryptoProwl | QCAD Adds TD as Reserve Custodian in Push for Wider Canadian Adoption"
-        },
-        {
-          "text": "Toronto Dominion Bank launched Clover in Canada in collaboration with Fiserv.",
-          "source": "Simply Wall St. | Toronto Dominion Bank (TSX:TD) Launches Clover In Canada With Fiserv"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "The TSX index experienced a decline, influenced by Middle East tensions and anticipation of the Bank of Canada decision.",
-          "source": "MT Newswires | TSX Closer: The Index Falls as Middle East Tensions Lift Oil, Investors Eye Bank of Canada Decision"
-        }
-      ],
-      "data_gap": false
-    },
-    "BMO.TO": {
-      "in_favor": [
-        {
-          "text": "The stock shows strong momentum (12-1).",
-          "source": "p77"
-        },
-        {
-          "text": "Canada's manufacturing sales rose as anticipated in May, reaching a record high.",
-          "source": "MT Newswires | Canada's Manufacturing Sales Rise as Expected in May, Reaching Record High"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "The company's quality (ROE/margin) is weak.",
-          "source": "p37"
-        },
-        {
-          "text": "Bank of Montreal stock appears to be fully priced following a significant 156% increase.",
-          "source": "Simply Wall St. | Bank of Montreal (TSX:BMO) Stock Looks Fully Priced On Its 156% Run"
-        }
-      ],
-      "data_gap": false
-    },
-    "GWO.TO": {
-      "in_favor": [
-        {
-          "text": "The stock exhibits exceptional momentum (12-1).",
-          "source": "p93"
-        },
-        {
-          "text": "GWO is in a category of TSX dividend stocks noted for yielding up to 6.9%.",
-          "source": "Simply Wall St. | 3 TSX Dividend Stocks Yielding Up To 6.9%"
-        },
-        {
-          "text": "GWO is in a category of TSX dividend stocks noted for yielding up to 6.8%.",
-          "source": "Simply Wall St. | 3 TSX Dividend Stocks Yielding Up To 6.8%"
-        },
-        {
-          "text": "The stock is considered among top TSX dividend stocks for consideration.",
-          "source": "Simply Wall St. | Top TSX Dividend Stocks To Consider In May 2026"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "The stock shows weak analyst dispersion.",
-          "source": "p20"
-        },
-        {
-          "text": "Q1 results for Canadian lifecos were described as \"a little disappointing\", with price targets updated for the group.",
-          "source": "MT Newswires | CIBC Reviews Canadian Lifecos' Q1, Says Results \"a Little Disappointing\", Updates Price Targets on Group"
-        }
-      ],
-      "data_gap": false
-    },
     "QSR.TO": {
       "in_favor": [
         {
-          "text": "The company exhibits exceptional analyst dispersion.",
-          "source": "p93"
+          "text": "Exceptional quality profile demonstrated by ROE and margin metrics (p93).",
+          "source": "FACTS"
         },
         {
-          "text": "It demonstrates exceptional quality (ROE/margin).",
-          "source": "p93"
+          "text": "Strong value characteristic based on the inverse P/E measure (p75).",
+          "source": "FACTS"
         },
         {
-          "text": "QSR is noted among billionaire investor Bill Ackman\u2019s top bets.",
-          "source": "24/7 Wall St. | Billionaire Investor Bill Ackman\u2019s Top 5 Bets: Buy, Hold, or Steer Clear?"
+          "text": "Strong price momentum over the 12-to-1 period (p75).",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "The stock has weak momentum (12-1).",
-          "source": "p20"
+          "text": "Exceptional analyst dispersion level (p93).",
+          "source": "FACTS"
         },
         {
-          "text": "An article provides reasons to consider reducing holdings in QSR.",
-          "source": "StockStory | 3 Reasons to Sell QSR and 1 Stock to Buy Instead"
-        },
-        {
-          "text": "RBC lowered the price target for Restaurant Brands International to $85.",
-          "source": "MT Newswires | Restaurant Brands International Price Target Lowered to $85 at RBC"
+          "text": "Flat low-volatility positioning (p54).",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
     },
-    "CVE.TO": {
+    "SU.TO": {
       "in_favor": [
         {
-          "text": "The stock has exceptional momentum (12-1).",
-          "source": "p90"
+          "text": "Exceptional price momentum over the 12-to-1 period (p93).",
+          "source": "FACTS"
         },
         {
-          "text": "It exhibits strong analyst dispersion.",
-          "source": "p83"
+          "text": "Exceptional value metric via inverse P/E (p93).",
+          "source": "FACTS"
         },
         {
-          "text": "The company demonstrates exceptional value (1/PE).",
-          "source": "p93"
-        },
-        {
-          "text": "Cenovus has key growth projects which could support its long-term outlook.",
-          "source": "Zacks | Will Cenovus' Key Growth Projects Support Its Long-Term Outlook?"
-        },
-        {
-          "text": "Cenovus Energy is expanding its output as higher oil prices become a focus.",
-          "source": "Simply Wall St. | Cenovus Energy (TSX:CVE) Expands Output As Higher Oil Prices Come Back Into Focus"
+          "text": "Strong quality metrics regarding ROE and margin (p82).",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "The stock shows weak low volatility.",
-          "source": "p7"
+          "text": "Weak low-volatility standing (p32).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat analyst dispersion measure (p54).",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
@@ -219,48 +58,215 @@
     "CNR.TO": {
       "in_favor": [
         {
-          "text": "The company's quality (ROE/margin) is strong.",
-          "source": "p83"
+          "text": "Exceptional price momentum across the 12-to-1 timeframe (p93).",
+          "source": "FACTS"
         },
         {
-          "text": "CNI's record June grain volumes suggest strong export demand.",
-          "source": "Zacks | CNI's Record June Grain Volumes Signal Strong Export Demand"
-        },
-        {
-          "text": "CNI strengthened its energy logistics through record propane shipments.",
-          "source": "Zacks | CNI Strengthens Energy Logistics With Record Propane Shipments"
-        },
-        {
-          "text": "Canadian National secured long-term growth by initiating the PlasCred Project.",
-          "source": "Zacks | Canadian National Secures Long-Term Growth Through PlasCred Project"
-        },
-        {
-          "text": "A plastics recycling facility deal by CN could reshape its long-term infrastructure strategy.",
-          "source": "Simply Wall St. | Could CN\u2019s Plastics Recycling Facility Deal Quietly Reshape Its Long-Term Infrastructure Strategy (TSX:CNR)?"
+          "text": "Strong quality standing reflected in ROE and margins (p75).",
+          "source": "FACTS"
         }
       ],
-      "to_watch": [],
+      "to_watch": [
+        {
+          "text": "Flat analyst dispersion reading (p50).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat value measure based on inverse P/E (p71).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat low-volatility characteristic (p71).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "BAM.TO": {
+      "in_favor": [
+        {
+          "text": "Exceptional quality profile demonstrated by ROE and margins (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong value metric based on inverse P/E (p86).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Strong analyst dispersion level (p79).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak low-volatility positioning (p18).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat momentum over the 12-to-1 period (p57).",
+          "source": "FACTS"
+        }
+      ],
       "data_gap": false
     },
     "ATD.TO": {
       "in_favor": [
         {
-          "text": "The company exhibits strong analyst dispersion.",
-          "source": "p87"
-        },
-        {
-          "text": "It demonstrates strong quality (ROE/margin).",
-          "source": "p80"
-        },
-        {
-          "text": "Alimentation Couche Tard stock may be 38% undervalued, with a focus on dividend growth.",
-          "source": "Simply Wall St. | Alimentation Couche Tard (TSX:ATD) Stock May Be 38% Undervalued After Dividend Growth Focus"
+          "text": "Strong value characteristic indicated by inverse P/E (p82).",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "The stock has weak low volatility.",
-          "source": "p30"
+          "text": "Strong analyst dispersion level (p86).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat momentum over the 12-to-1 period (p64).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat quality profile concerning ROE and margins (p68).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat low-volatility measure (p50).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "GWO.TO": {
+      "in_favor": [
+        {
+          "text": "Exceptional 12-to-1 price momentum (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong value metric derived from inverse P/E (p79).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong low-volatility positioning (p82).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Weak analyst dispersion measure (p21).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat quality standing regarding ROE and margins (p46).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "FTS.TO": {
+      "in_favor": [
+        {
+          "text": "Exceptional low-volatility characteristic (p93).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong momentum over the 12-to-1 timeframe (p79).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Weak quality profile in ROE and margins (p21).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat analyst dispersion reading (p68).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat value measurement using inverse P/E (p64).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "IFC.TO": {
+      "in_favor": [
+        {
+          "text": "Strong value characteristic based on inverse P/E (p89).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong low-volatility positioning (p75).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Strong analyst dispersion level (p89).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak 12-to-1 price momentum (p29).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat quality metrics for ROE and margins (p50).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "TRP.TO": {
+      "in_favor": [
+        {
+          "text": "Strong low-volatility standing (p86).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Strong price momentum across the 12-to-1 period (p82).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Weak analyst dispersion measure (p39).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak quality profile in ROE and margins (p36).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat value metric via inverse P/E (p61).",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "EMA.TO": {
+      "in_favor": [
+        {
+          "text": "Exceptional low-volatility characteristic (p93).",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Strong analyst dispersion level (p75).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Weak quality metrics regarding ROE and margins (p18).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat momentum over the 12-to-1 timeframe (p50).",
+          "source": "FACTS"
+        },
+        {
+          "text": "Flat value measurement using inverse P/E (p57).",
+          "source": "FACTS"
         }
       ],
       "data_gap": false

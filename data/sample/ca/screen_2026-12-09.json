@@ -1,0 +1,1498 @@
+{
+  "as_of": "2026-12-09",
+  "market": "ca",
+  "universe_size": 52,
+  "top_n": 10,
+  "regime": "NEUTRAL",
+  "abstained": false,
+  "diagnostics": {
+    "scanned": 52,
+    "had_history": 52,
+    "above_trend": 38,
+    "cleared": 38
+  },
+  "candidates": [
+    {
+      "ticker": "CNQ.TO",
+      "composite": 1.0302243687825334,
+      "trend_health": 0.9774201680422945,
+      "label": "RESEARCH_ONLY",
+      "why": "CNQ.TO: RESEARCH_ONLY. Price is 1.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 1.806193292692034,
+          "percentile": 0.918918918918919,
+          "contribution": 0.3612386585384068
+        },
+        {
+          "name": "revision",
+          "value": 0.23878985812114123,
+          "percentile": 0.4864864864864865,
+          "contribution": 0.04775797162422825
+        },
+        {
+          "name": "quality",
+          "value": 1.6240755959770146,
+          "percentile": 0.918918918918919,
+          "contribution": 0.3248151191954029
+        },
+        {
+          "name": "value",
+          "value": 2.141395760022871,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.4282791520045742
+        },
+        {
+          "name": "lowvol",
+          "value": -0.6593326629003936,
+          "percentile": 0.21621621621621623,
+          "contribution": -0.13186653258007872
+        }
+      ]
+    },
+    {
+      "ticker": "CVE.TO",
+      "composite": 0.9766229147972302,
+      "trend_health": 0.22654062964831817,
+      "label": "RESEARCH_ONLY",
+      "why": "CVE.TO: RESEARCH_ONLY. Price is 0.2 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 1.9609934289694657,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.39219868579389316
+        },
+        {
+          "name": "revision",
+          "value": 1.2582628109968481,
+          "percentile": 0.918918918918919,
+          "contribution": 0.2516525621993696
+        },
+        {
+          "name": "quality",
+          "value": 1.1091090987793517,
+          "percentile": 0.8918918918918919,
+          "contribution": 0.22182181975587034
+        },
+        {
+          "name": "value",
+          "value": 2.141395760022871,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.4282791520045742
+        },
+        {
+          "name": "lowvol",
+          "value": -1.5866465247823858,
+          "percentile": 0.08108108108108109,
+          "contribution": -0.31732930495647715
+        }
+      ]
+    },
+    {
+      "ticker": "SU.TO",
+      "composite": 0.9317736074785458,
+      "trend_health": 2.9890486795040343,
+      "label": "RESEARCH_ONLY",
+      "why": "SU.TO: RESEARCH_ONLY. Price is 3.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 1.9609934289694657,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.39219868579389316
+        },
+        {
+          "name": "revision",
+          "value": 0.28179517829208545,
+          "percentile": 0.5135135135135135,
+          "contribution": 0.056359035658417087
+        },
+        {
+          "name": "quality",
+          "value": 0.6941157072081752,
+          "percentile": 0.7837837837837838,
+          "contribution": 0.13882314144163505
+        },
+        {
+          "name": "value",
+          "value": 2.0770630211456633,
+          "percentile": 0.918918918918919,
+          "contribution": 0.4154126042291327
+        },
+        {
+          "name": "lowvol",
+          "value": -0.35509929822266123,
+          "percentile": 0.32432432432432434,
+          "contribution": -0.07101985964453225
+        }
+      ]
+    },
+    {
+      "ticker": "QSR.TO",
+      "composite": 0.86895017570822,
+      "trend_health": 3.6493788401282843,
+      "label": "RESEARCH_ONLY",
+      "why": "QSR.TO: RESEARCH_ONLY. Price is 3.6 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.16066411409187797,
+          "percentile": 0.5945945945945946,
+          "contribution": 0.032132822818375595
+        },
+        {
+          "name": "revision",
+          "value": 1.2926760153333892,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.2585352030666778
+        },
+        {
+          "name": "quality",
+          "value": 2.318577919283153,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.4637155838566306
+        },
+        {
+          "name": "value",
+          "value": 0.33236436098923977,
+          "percentile": 0.6216216216216216,
+          "contribution": 0.06647287219784795
+        },
+        {
+          "name": "lowvol",
+          "value": 0.24046846884343953,
+          "percentile": 0.4864864864864865,
+          "contribution": 0.048093693768687905
+        }
+      ]
+    },
+    {
+      "ticker": "IMO.TO",
+      "composite": 0.6637364517201552,
+      "trend_health": 0.05922379966178962,
+      "label": "RESEARCH_ONLY",
+      "why": "IMO.TO: RESEARCH_ONLY. Price is 0.1 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 1.9609934289694657,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.39219868579389316
+        },
+        {
+          "name": "revision",
+          "value": -0.006134849801241474,
+          "percentile": 0.35135135135135137,
+          "contribution": -0.0012269699602482948
+        },
+        {
+          "name": "quality",
+          "value": 0.8796911711428894,
+          "percentile": 0.8648648648648649,
+          "contribution": 0.17593823422857788
+        },
+        {
+          "name": "value",
+          "value": 1.0071901290402967,
+          "percentile": 0.8918918918918919,
+          "contribution": 0.20143802580805933
+        },
+        {
+          "name": "lowvol",
+          "value": -0.5230576207506346,
+          "percentile": 0.2972972972972973,
+          "contribution": -0.10461152415012691
+        }
+      ]
+    },
+    {
+      "ticker": "CNR.TO",
+      "composite": 0.5164687017310108,
+      "trend_health": 4.252242573052323,
+      "label": "RESEARCH_ONLY",
+      "why": "CNR.TO: RESEARCH_ONLY. Price is 4.3 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 1.1635324767442805,
+          "percentile": 0.8648648648648649,
+          "contribution": 0.2327064953488561
+        },
+        {
+          "name": "revision",
+          "value": 0.4423160644732252,
+          "percentile": 0.6216216216216216,
+          "contribution": 0.08846321289464504
+        },
+        {
+          "name": "quality",
+          "value": 0.5894561442146914,
+          "percentile": 0.7297297297297297,
+          "contribution": 0.11789122884293828
+        },
+        {
+          "name": "value",
+          "value": -0.15594249575391897,
+          "percentile": 0.5135135135135135,
+          "contribution": -0.031188499150783793
+        },
+        {
+          "name": "lowvol",
+          "value": 0.5429813189767757,
+          "percentile": 0.6486486486486487,
+          "contribution": 0.10859626379535514
+        }
+      ]
+    },
+    {
+      "ticker": "CM.TO",
+      "composite": 0.4853780373677061,
+      "trend_health": 0.5937461583845679,
+      "label": "RESEARCH_ONLY",
+      "why": "CM.TO: RESEARCH_ONLY. Price is 0.6 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.35107171398410536,
+          "percentile": 0.7027027027027027,
+          "contribution": 0.07021434279682107
+        },
+        {
+          "name": "revision",
+          "value": 0.5453348116103008,
+          "percentile": 0.7027027027027027,
+          "contribution": 0.10906696232206017
+        },
+        {
+          "name": "quality",
+          "value": -0.12701927209890884,
+          "percentile": 0.5135135135135135,
+          "contribution": -0.02540385441978177
+        },
+        {
+          "name": "value",
+          "value": 0.7888378115604793,
+          "percentile": 0.8108108108108109,
+          "contribution": 0.15776756231209585
+        },
+        {
+          "name": "lowvol",
+          "value": 0.8686651217825541,
+          "percentile": 0.7567567567567568,
+          "contribution": 0.1737330243565108
+        }
+      ]
+    },
+    {
+      "ticker": "TD.TO",
+      "composite": 0.4708953589923908,
+      "trend_health": 0.8602506210512822,
+      "label": "RESEARCH_ONLY",
+      "why": "TD.TO: RESEARCH_ONLY. Price is 0.9 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.8455783336849712,
+          "percentile": 0.7837837837837838,
+          "contribution": 0.16911566673699424
+        },
+        {
+          "name": "revision",
+          "value": 0.14972721976552178,
+          "percentile": 0.43243243243243246,
+          "contribution": 0.029945443953104355
+        },
+        {
+          "name": "quality",
+          "value": -0.33977498075133405,
+          "percentile": 0.3783783783783784,
+          "contribution": -0.06795499615026682
+        },
+        {
+          "name": "value",
+          "value": 0.5770859457096832,
+          "percentile": 0.7837837837837838,
+          "contribution": 0.11541718914193663
+        },
+        {
+          "name": "lowvol",
+          "value": 1.1218602765531123,
+          "percentile": 0.8918918918918919,
+          "contribution": 0.22437205531062246
+        }
+      ]
+    },
+    {
+      "ticker": "BAM.TO",
+      "composite": 0.4520372185695395,
+      "trend_health": 4.751375466514026,
+      "label": "RESEARCH_ONLY",
+      "why": "BAM.TO: RESEARCH_ONLY. Price is 4.8 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.3222633366718178,
+          "percentile": 0.43243243243243246,
+          "contribution": -0.06445266733436356
+        },
+        {
+          "name": "revision",
+          "value": 0.9106904728835512,
+          "percentile": 0.7837837837837838,
+          "contribution": 0.18213809457671024
+        },
+        {
+          "name": "quality",
+          "value": 2.318577919283153,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.4637155838566306
+        },
+        {
+          "name": "value",
+          "value": 0.22290999554367436,
+          "percentile": 0.5945945945945946,
+          "contribution": 0.04458199910873487
+        },
+        {
+          "name": "lowvol",
+          "value": -0.8697289581908634,
+          "percentile": 0.16216216216216217,
+          "contribution": -0.17394579163817267
+        }
+      ]
+    },
+    {
+      "ticker": "RY.TO",
+      "composite": 0.4384744513464316,
+      "trend_health": 0.22729334160588646,
+      "label": "RESEARCH_ONLY",
+      "why": "RY.TO: RESEARCH_ONLY. Price is 0.2 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.06852655640240408,
+          "percentile": 0.5675675675675675,
+          "contribution": 0.013705311280480817
+        },
+        {
+          "name": "revision",
+          "value": 0.5344340245930443,
+          "percentile": 0.6756756756756757,
+          "contribution": 0.10688680491860887
+        },
+        {
+          "name": "quality",
+          "value": -0.061411784849262296,
+          "percentile": 0.5945945945945946,
+          "contribution": -0.01228235696985246
+        },
+        {
+          "name": "value",
+          "value": 0.4566702639761944,
+          "percentile": 0.7297297297297297,
+          "contribution": 0.09133405279523889
+        },
+        {
+          "name": "lowvol",
+          "value": 1.1941531966097771,
+          "percentile": 0.918918918918919,
+          "contribution": 0.23883063932195542
+        }
+      ]
+    },
+    {
+      "ticker": "BNS.TO",
+      "composite": 0.3675992526746788,
+      "trend_health": 0.7449163412734778,
+      "label": "RESEARCH_ONLY",
+      "why": "BNS.TO: RESEARCH_ONLY. Price is 0.7 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.33672005293081436,
+          "percentile": 0.6756756756756757,
+          "contribution": 0.06734401058616288
+        },
+        {
+          "name": "revision",
+          "value": 0.04522402501592014,
+          "percentile": 0.40540540540540543,
+          "contribution": 0.009044805003184029
+        },
+        {
+          "name": "quality",
+          "value": -0.48963081273901876,
+          "percentile": 0.2702702702702703,
+          "contribution": -0.09792616254780376
+        },
+        {
+          "name": "value",
+          "value": 0.8677008577257201,
+          "percentile": 0.8378378378378378,
+          "contribution": 0.17354017154514403
+        },
+        {
+          "name": "lowvol",
+          "value": 1.077982140439958,
+          "percentile": 0.8648648648648649,
+          "contribution": 0.21559642808799162
+        }
+      ]
+    },
+    {
+      "ticker": "ATD.TO",
+      "composite": 0.329876496220405,
+      "trend_health": 0.5269664372197582,
+      "label": "RESEARCH_ONLY",
+      "why": "ATD.TO: RESEARCH_ONLY. Price is 0.5 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.07492478613758143,
+          "percentile": 0.4864864864864865,
+          "contribution": -0.014984957227516285
+        },
+        {
+          "name": "revision",
+          "value": 1.0476189539879626,
+          "percentile": 0.8378378378378378,
+          "contribution": 0.2095237907975925
+        },
+        {
+          "name": "quality",
+          "value": 0.25527441057722633,
+          "percentile": 0.6756756756756757,
+          "contribution": 0.05105488211544527
+        },
+        {
+          "name": "value",
+          "value": 0.39154735611327973,
+          "percentile": 0.6486486486486487,
+          "contribution": 0.07830947122265594
+        },
+        {
+          "name": "lowvol",
+          "value": 0.029866546561137908,
+          "percentile": 0.4594594594594595,
+          "contribution": 0.005973309312227582
+        }
+      ]
+    },
+    {
+      "ticker": "IFC.TO",
+      "composite": 0.19127402480582964,
+      "trend_health": 3.010495122895031,
+      "label": "RESEARCH_ONLY",
+      "why": "IFC.TO: RESEARCH_ONLY. Price is 3.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.9958635495419907,
+          "percentile": 0.21621621621621623,
+          "contribution": -0.19917270990839814
+        },
+        {
+          "name": "revision",
+          "value": 1.1774323620533518,
+          "percentile": 0.8648648648648649,
+          "contribution": 0.23548647241067036
+        },
+        {
+          "name": "quality",
+          "value": -0.24500861027962242,
+          "percentile": 0.4594594594594595,
+          "contribution": -0.049001722055924485
+        },
+        {
+          "name": "value",
+          "value": 0.406270293338385,
+          "percentile": 0.7027027027027027,
+          "contribution": 0.081254058667677
+        },
+        {
+          "name": "lowvol",
+          "value": 0.6135396284590247,
+          "percentile": 0.6756756756756757,
+          "contribution": 0.12270792569180493
+        }
+      ]
+    },
+    {
+      "ticker": "GWO.TO",
+      "composite": 0.18902173184653706,
+      "trend_health": 5.494071742658748,
+      "label": "RESEARCH_ONLY",
+      "why": "GWO.TO: RESEARCH_ONLY. Price is 5.5 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 1.498786745828641,
+          "percentile": 0.8918918918918919,
+          "contribution": 0.2997573491657282
+        },
+        {
+          "name": "revision",
+          "value": -1.2479424672614936,
+          "percentile": 0.16216216216216217,
+          "contribution": -0.24958849345229872
+        },
+        {
+          "name": "quality",
+          "value": -0.25281902542838985,
+          "percentile": 0.43243243243243246,
+          "contribution": -0.05056380508567797
+        },
+        {
+          "name": "value",
+          "value": 0.1473078479595307,
+          "percentile": 0.5675675675675675,
+          "contribution": 0.02946156959190614
+        },
+        {
+          "name": "lowvol",
+          "value": 0.799775558134397,
+          "percentile": 0.7297297297297297,
+          "contribution": 0.15995511162687942
+        }
+      ]
+    },
+    {
+      "ticker": "FTS.TO",
+      "composite": 0.18700397308270894,
+      "trend_health": 5.698123595464848,
+      "label": "RESEARCH_ONLY",
+      "why": "FTS.TO: RESEARCH_ONLY. Price is 5.7 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.2249664375056135,
+          "percentile": 0.6486486486486487,
+          "contribution": 0.0449932875011227
+        },
+        {
+          "name": "revision",
+          "value": 0.5762202774013688,
+          "percentile": 0.7297297297297297,
+          "contribution": 0.11524405548027376
+        },
+        {
+          "name": "quality",
+          "value": -0.9617964431991733,
+          "percentile": 0.16216216216216217,
+          "contribution": -0.19235928863983467
+        },
+        {
+          "name": "value",
+          "value": -0.2907258162421881,
+          "percentile": 0.4864864864864865,
+          "contribution": -0.05814516324843762
+        },
+        {
+          "name": "lowvol",
+          "value": 1.3863554099479238,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.2772710819895848
+        }
+      ]
+    },
+    {
+      "ticker": "NA.TO",
+      "composite": 0.08113319067453677,
+      "trend_health": 0.442210033675347,
+      "label": "RESEARCH_ONLY",
+      "why": "NA.TO: RESEARCH_ONLY. Price is 0.4 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.1778522701051167,
+          "percentile": 0.6216216216216216,
+          "contribution": 0.03557045402102334
+        },
+        {
+          "name": "revision",
+          "value": -0.9099517954499908,
+          "percentile": 0.1891891891891892,
+          "contribution": -0.18199035908999817
+        },
+        {
+          "name": "quality",
+          "value": -0.22949191885073786,
+          "percentile": 0.4864864864864865,
+          "contribution": -0.04589838377014757
+        },
+        {
+          "name": "value",
+          "value": 0.49493676288215616,
+          "percentile": 0.7567567567567568,
+          "contribution": 0.09898735257643124
+        },
+        {
+          "name": "lowvol",
+          "value": 0.8723206346861396,
+          "percentile": 0.7837837837837838,
+          "contribution": 0.17446412693722793
+        }
+      ]
+    },
+    {
+      "ticker": "EMA.TO",
+      "composite": 0.07314203171186295,
+      "trend_health": 1.9502260243505651,
+      "label": "RESEARCH_ONLY",
+      "why": "EMA.TO: RESEARCH_ONLY. Price is 2.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.34317437070686985,
+          "percentile": 0.3783783783783784,
+          "contribution": -0.06863487414137397
+        },
+        {
+          "name": "revision",
+          "value": 0.6568675122302783,
+          "percentile": 0.7567567567567568,
+          "contribution": 0.13137350244605567
+        },
+        {
+          "name": "quality",
+          "value": -1.0034519906592663,
+          "percentile": 0.13513513513513514,
+          "contribution": -0.20069039813185324
+        },
+        {
+          "name": "value",
+          "value": -0.33088640225275134,
+          "percentile": 0.4594594594594595,
+          "contribution": -0.06617728045055027
+        },
+        {
+          "name": "lowvol",
+          "value": 1.3863554099479238,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.2772710819895848
+        }
+      ]
+    },
+    {
+      "ticker": "TRP.TO",
+      "composite": 0.05011047514460396,
+      "trend_health": 3.136857263075764,
+      "label": "RESEARCH_ONLY",
+      "why": "TRP.TO: RESEARCH_ONLY. Price is 3.1 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.47194210122198765,
+          "percentile": 0.7297297297297297,
+          "contribution": 0.09438842024439753
+        },
+        {
+          "name": "revision",
+          "value": -0.2426477990568324,
+          "percentile": 0.32432432432432434,
+          "contribution": -0.04852955981136648
+        },
+        {
+          "name": "quality",
+          "value": -0.4836947930870869,
+          "percentile": 0.2972972972972973,
+          "contribution": -0.09673895861741738
+        },
+        {
+          "name": "value",
+          "value": -0.39741737172104247,
+          "percentile": 0.3783783783783784,
+          "contribution": -0.0794834743442085
+        },
+        {
+          "name": "lowvol",
+          "value": 0.9023702383659938,
+          "percentile": 0.8108108108108109,
+          "contribution": 0.18047404767319877
+        }
+      ]
+    },
+    {
+      "ticker": "FFH.TO",
+      "composite": 0.020771979551679788,
+      "trend_health": 7.003648163788388,
+      "label": "RESEARCH_ONLY",
+      "why": "FFH.TO: RESEARCH_ONLY. Price is 7.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.5131581782770327,
+          "percentile": 0.35135135135135137,
+          "contribution": -0.10263163565540653
+        },
+        {
+          "name": "revision",
+          "value": -1.7292394690471022,
+          "percentile": 0.05405405405405406,
+          "contribution": -0.34584789380942044
+        },
+        {
+          "name": "quality",
+          "value": -0.12045852337394426,
+          "percentile": 0.5405405405405406,
+          "contribution": -0.024091704674788852
+        },
+        {
+          "name": "value",
+          "value": 2.141395760022871,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.4282791520045742
+        },
+        {
+          "name": "lowvol",
+          "value": 0.32532030843360743,
+          "percentile": 0.5405405405405406,
+          "contribution": 0.06506406168672149
+        }
+      ]
+    },
+    {
+      "ticker": "GIB-A.TO",
+      "composite": -0.012532272700513913,
+      "trend_health": 9.10957430149543,
+      "label": "RESEARCH_ONLY",
+      "why": "GIB-A.TO: RESEARCH_ONLY. Price is 9.1 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -1.2145130230941525,
+          "percentile": 0.05405405405405406,
+          "contribution": -0.2429026046188305
+        },
+        {
+          "name": "revision",
+          "value": 0.47200300733104217,
+          "percentile": 0.6486486486486487,
+          "contribution": 0.09440060146620843
+        },
+        {
+          "name": "quality",
+          "value": 0.07303149457818803,
+          "percentile": 0.6486486486486487,
+          "contribution": 0.014606298915637606
+        },
+        {
+          "name": "value",
+          "value": 0.8722839295118057,
+          "percentile": 0.8648648648648649,
+          "contribution": 0.17445678590236113
+        },
+        {
+          "name": "lowvol",
+          "value": -0.2654667718294529,
+          "percentile": 0.40540540540540543,
+          "contribution": -0.05309335436589058
+        }
+      ]
+    },
+    {
+      "ticker": "H.TO",
+      "composite": -0.03445261886298536,
+      "trend_health": 1.5644376838329386,
+      "label": "RESEARCH_ONLY",
+      "why": "H.TO: RESEARCH_ONLY. Price is 1.6 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.6225692362746793,
+          "percentile": 0.2972972972972973,
+          "contribution": -0.12451384725493586
+        },
+        {
+          "name": "revision",
+          "value": 0.009795174986207055,
+          "percentile": 0.3783783783783784,
+          "contribution": 0.001959034997241411
+        },
+        {
+          "name": "quality",
+          "value": -0.6129312332208942,
+          "percentile": 0.24324324324324326,
+          "contribution": -0.12258624664417883
+        },
+        {
+          "name": "value",
+          "value": -0.3329132097534844,
+          "percentile": 0.43243243243243246,
+          "contribution": -0.06658264195069688
+        },
+        {
+          "name": "lowvol",
+          "value": 1.3863554099479238,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.2772710819895848
+        }
+      ]
+    },
+    {
+      "ticker": "MFC.TO",
+      "composite": -0.03525363086304091,
+      "trend_health": 3.5343343109710457,
+      "label": "RESEARCH_ONLY",
+      "why": "MFC.TO: RESEARCH_ONLY. Price is 3.5 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.47454410602682023,
+          "percentile": 0.7567567567567568,
+          "contribution": 0.09490882120536405
+        },
+        {
+          "name": "revision",
+          "value": -0.8965269661029484,
+          "percentile": 0.21621621621621623,
+          "contribution": -0.17930539322058967
+        },
+        {
+          "name": "quality",
+          "value": -0.47359342696688295,
+          "percentile": 0.32432432432432434,
+          "contribution": -0.09471868539337659
+        },
+        {
+          "name": "value",
+          "value": 0.40360992037651844,
+          "percentile": 0.6756756756756757,
+          "contribution": 0.08072198407530369
+        },
+        {
+          "name": "lowvol",
+          "value": 0.3156982123512881,
+          "percentile": 0.5135135135135135,
+          "contribution": 0.06313964247025762
+        }
+      ]
+    },
+    {
+      "ticker": "MRU.TO",
+      "composite": -0.08503239652933794,
+      "trend_health": 1.3204808456987718,
+      "label": "RESEARCH_ONLY",
+      "why": "MRU.TO: RESEARCH_ONLY. Price is 1.3 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.9990382774290689,
+          "percentile": 0.1891891891891892,
+          "contribution": -0.19980765548581378
+        },
+        {
+          "name": "revision",
+          "value": 0.21278241793838393,
+          "percentile": 0.4594594594594595,
+          "contribution": 0.04255648358767679
+        },
+        {
+          "name": "quality",
+          "value": -0.42475229756992383,
+          "percentile": 0.35135135135135137,
+          "contribution": -0.08495045951398476
+        },
+        {
+          "name": "value",
+          "value": -0.11788562164842134,
+          "percentile": 0.5405405405405406,
+          "contribution": -0.023577124329684267
+        },
+        {
+          "name": "lowvol",
+          "value": 0.9037317960623406,
+          "percentile": 0.8378378378378378,
+          "contribution": 0.18074635921246812
+        }
+      ]
+    },
+    {
+      "ticker": "DOL.TO",
+      "composite": -0.09459715316358318,
+      "trend_health": 8.032235124880971,
+      "label": "RESEARCH_ONLY",
+      "why": "DOL.TO: RESEARCH_ONLY. Price is 8.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.33527744468670345,
+          "percentile": 0.40540540540540543,
+          "contribution": -0.06705548893734069
+        },
+        {
+          "name": "revision",
+          "value": -1.6921569486342707,
+          "percentile": 0.08108108108108109,
+          "contribution": -0.33843138972685416
+        },
+        {
+          "name": "quality",
+          "value": 2.318577919283153,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.4637155838566306
+        },
+        {
+          "name": "value",
+          "value": -1.1057958847357017,
+          "percentile": 0.10810810810810811,
+          "contribution": -0.22115917694714032
+        },
+        {
+          "name": "lowvol",
+          "value": 0.3416665929556067,
+          "percentile": 0.5945945945945946,
+          "contribution": 0.06833331859112134
+        }
+      ]
+    },
+    {
+      "ticker": "WCN.TO",
+      "composite": -0.1753983424490269,
+      "trend_health": 4.42490249138433,
+      "label": "RESEARCH_ONLY",
+      "why": "WCN.TO: RESEARCH_ONLY. Price is 4.4 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.2756902375295378,
+          "percentile": 0.4594594594594595,
+          "contribution": -0.05513804750590756
+        },
+        {
+          "name": "revision",
+          "value": 0.3558408875660025,
+          "percentile": 0.5675675675675675,
+          "contribution": 0.07116817751320051
+        },
+        {
+          "name": "quality",
+          "value": -0.27093929271239886,
+          "percentile": 0.40540540540540543,
+          "contribution": -0.054187858542479775
+        },
+        {
+          "name": "value",
+          "value": -1.0392419575936236,
+          "percentile": 0.16216216216216217,
+          "contribution": -0.20784839151872472
+        },
+        {
+          "name": "lowvol",
+          "value": 0.35303888802442324,
+          "percentile": 0.6216216216216216,
+          "contribution": 0.07060777760488465
+        }
+      ]
+    },
+    {
+      "ticker": "CP.TO",
+      "composite": -0.18629745466092326,
+      "trend_health": 3.5958954902568476,
+      "label": "RESEARCH_ONLY",
+      "why": "CP.TO: RESEARCH_ONLY. Price is 3.6 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 1.0786268859994885,
+          "percentile": 0.8378378378378378,
+          "contribution": 0.2157253771998977
+        },
+        {
+          "name": "revision",
+          "value": -0.7959840831326507,
+          "percentile": 0.24324324324324326,
+          "contribution": -0.15919681662653012
+        },
+        {
+          "name": "quality",
+          "value": -0.8874413534662284,
+          "percentile": 0.1891891891891892,
+          "contribution": -0.1774882706932457
+        },
+        {
+          "name": "value",
+          "value": -0.6536460841921164,
+          "percentile": 0.2972972972972973,
+          "contribution": -0.13072921683842328
+        },
+        {
+          "name": "lowvol",
+          "value": 0.3269573614868907,
+          "percentile": 0.5675675675675675,
+          "contribution": 0.06539147229737814
+        }
+      ]
+    },
+    {
+      "ticker": "WPM.TO",
+      "composite": -0.24675272312269803,
+      "trend_health": 1.746982469473423,
+      "label": "RESEARCH_ONLY",
+      "why": "WPM.TO: RESEARCH_ONLY. Price is 1.7 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.057482806354353835,
+          "percentile": 0.5405405405405406,
+          "contribution": 0.011496561270870767
+        },
+        {
+          "name": "revision",
+          "value": 1.1988090937746307,
+          "percentile": 0.8918918918918919,
+          "contribution": 0.23976181875492614
+        },
+        {
+          "name": "quality",
+          "value": 0.6575629643119434,
+          "percentile": 0.7567567567567568,
+          "contribution": 0.13151259286238867
+        },
+        {
+          "name": "value",
+          "value": -0.6780003054965902,
+          "percentile": 0.2702702702702703,
+          "contribution": -0.13560006109931805
+        },
+        {
+          "name": "lowvol",
+          "value": -2.469618174557828,
+          "percentile": 0.0,
+          "contribution": -0.49392363491156555
+        }
+      ]
+    },
+    {
+      "ticker": "L.TO",
+      "composite": -0.27902402365985857,
+      "trend_health": 4.761959162222035,
+      "label": "RESEARCH_ONLY",
+      "why": "L.TO: RESEARCH_ONLY. Price is 4.8 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.03683590856901922,
+          "percentile": 0.5135135135135135,
+          "contribution": 0.007367181713803845
+        },
+        {
+          "name": "revision",
+          "value": -2.110509260978439,
+          "percentile": 0.0,
+          "contribution": -0.42210185219568774
+        },
+        {
+          "name": "quality",
+          "value": 0.7450397181170075,
+          "percentile": 0.8108108108108109,
+          "contribution": 0.1490079436234015
+        },
+        {
+          "name": "value",
+          "value": -0.7144218086224401,
+          "percentile": 0.24324324324324326,
+          "contribution": -0.142884361724488
+        },
+        {
+          "name": "lowvol",
+          "value": 0.6479353246155592,
+          "percentile": 0.7027027027027027,
+          "contribution": 0.12958706492311184
+        }
+      ]
+    },
+    {
+      "ticker": "AQN.TO",
+      "composite": -0.3766466168860168,
+      "trend_health": 0.467591393884589,
+      "label": "RESEARCH_ONLY",
+      "why": "AQN.TO: RESEARCH_ONLY. Price is 0.5 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.9698822860828669,
+          "percentile": 0.2702702702702703,
+          "contribution": -0.19397645721657336
+        },
+        {
+          "name": "revision",
+          "value": 1.2926760153333892,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.2585352030666778
+        },
+        {
+          "name": "quality",
+          "value": -1.5220635565374245,
+          "percentile": 0.0,
+          "contribution": -0.30441271130748493
+        },
+        {
+          "name": "value",
+          "value": -0.39654964349614785,
+          "percentile": 0.40540540540540543,
+          "contribution": -0.07930992869922956
+        },
+        {
+          "name": "lowvol",
+          "value": -0.28741361364703405,
+          "percentile": 0.3783783783783784,
+          "contribution": -0.05748272272940681
+        }
+      ]
+    },
+    {
+      "ticker": "STN.TO",
+      "composite": -0.37877427088376453,
+      "trend_health": 5.505022496557774,
+      "label": "RESEARCH_ONLY",
+      "why": "STN.TO: RESEARCH_ONLY. Price is 5.5 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -1.1604983881055648,
+          "percentile": 0.08108108108108109,
+          "contribution": -0.23209967762111297
+        },
+        {
+          "name": "revision",
+          "value": 0.39681746050610406,
+          "percentile": 0.5945945945945946,
+          "contribution": 0.07936349210122082
+        },
+        {
+          "name": "quality",
+          "value": -0.062036513922295144,
+          "percentile": 0.5675675675675675,
+          "contribution": -0.01240730278445903
+        },
+        {
+          "name": "value",
+          "value": -0.4956318496821649,
+          "percentile": 0.35135135135135137,
+          "contribution": -0.09912636993643298
+        },
+        {
+          "name": "lowvol",
+          "value": -0.572522063214902,
+          "percentile": 0.24324324324324326,
+          "contribution": -0.11450441264298039
+        }
+      ]
+    },
+    {
+      "ticker": "FNV.TO",
+      "composite": -0.4376026779810619,
+      "trend_health": 3.5748752233497565,
+      "label": "RESEARCH_ONLY",
+      "why": "FNV.TO: RESEARCH_ONLY. Price is 3.6 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": 0.9667605129935232,
+          "percentile": 0.8108108108108109,
+          "contribution": 0.19335210259870464
+        },
+        {
+          "name": "revision",
+          "value": -1.5179170520644163,
+          "percentile": 0.10810810810810811,
+          "contribution": -0.3035834104128833
+        },
+        {
+          "name": "quality",
+          "value": 0.3421264353092577,
+          "percentile": 0.7027027027027027,
+          "contribution": 0.06842528706185154
+        },
+        {
+          "name": "value",
+          "value": -0.7803654390443724,
+          "percentile": 0.1891891891891892,
+          "contribution": -0.15607308780887447
+        },
+        {
+          "name": "lowvol",
+          "value": -1.1986178470993016,
+          "percentile": 0.10810810810810811,
+          "contribution": -0.23972356941986034
+        }
+      ]
+    },
+    {
+      "ticker": "CSU.TO",
+      "composite": -0.5671618989404303,
+      "trend_health": 1.3652518105374816,
+      "label": "RESEARCH_ONLY",
+      "why": "CSU.TO: RESEARCH_ONLY. Price is 1.4 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -1.1199118260588945,
+          "percentile": 0.10810810810810811,
+          "contribution": -0.2239823652117789
+        },
+        {
+          "name": "revision",
+          "value": 0.34984833742098065,
+          "percentile": 0.5405405405405406,
+          "contribution": 0.06996966748419613
+        },
+        {
+          "name": "quality",
+          "value": 0.7738860805942533,
+          "percentile": 0.8378378378378378,
+          "contribution": 0.15477721611885067
+        },
+        {
+          "name": "value",
+          "value": -1.1829656072488868,
+          "percentile": 0.08108108108108109,
+          "contribution": -0.23659312144977734
+        },
+        {
+          "name": "lowvol",
+          "value": -1.6566664794096044,
+          "percentile": 0.05405405405405406,
+          "contribution": -0.3313332958819209
+        }
+      ]
+    },
+    {
+      "ticker": "BN.TO",
+      "composite": -0.6122937893483359,
+      "trend_health": 0.9890988430836302,
+      "label": "RESEARCH_ONLY",
+      "why": "BN.TO: RESEARCH_ONLY. Price is 1.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -1.1056494037939981,
+          "percentile": 0.13513513513513514,
+          "contribution": -0.22112988075879964
+        },
+        {
+          "name": "revision",
+          "value": 1.2926760153333892,
+          "percentile": 0.9459459459459459,
+          "contribution": 0.2585352030666778
+        },
+        {
+          "name": "quality",
+          "value": -1.4200074652601968,
+          "percentile": 0.05405405405405406,
+          "contribution": -0.28400149305203937
+        },
+        {
+          "name": "value",
+          "value": -1.0771772321837454,
+          "percentile": 0.13513513513513514,
+          "contribution": -0.21543544643674908
+        },
+        {
+          "name": "lowvol",
+          "value": -0.7513108608371278,
+          "percentile": 0.1891891891891892,
+          "contribution": -0.15026217216742557
+        }
+      ]
+    },
+    {
+      "ticker": "WSP.TO",
+      "composite": -0.7037183983445404,
+      "trend_health": 1.455700473570966,
+      "label": "RESEARCH_ONLY",
+      "why": "WSP.TO: RESEARCH_ONLY. Price is 1.5 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -1.4663309917133938,
+          "percentile": 0.0,
+          "contribution": -0.29326619834267875
+        },
+        {
+          "name": "revision",
+          "value": -0.27458186701812665,
+          "percentile": 0.2972972972972973,
+          "contribution": -0.05491637340362533
+        },
+        {
+          "name": "quality",
+          "value": -0.7010327160989909,
+          "percentile": 0.21621621621621623,
+          "contribution": -0.14020654321979817
+        },
+        {
+          "name": "value",
+          "value": -0.5218650136477944,
+          "percentile": 0.32432432432432434,
+          "contribution": -0.10437300272955888
+        },
+        {
+          "name": "lowvol",
+          "value": -0.5547814032443965,
+          "percentile": 0.2702702702702703,
+          "contribution": -0.1109562806488793
+        }
+      ]
+    },
+    {
+      "ticker": "RCI-B.TO",
+      "composite": -0.8949148519073225,
+      "trend_health": 2.228267241428487,
+      "label": "RESEARCH_ONLY",
+      "why": "RCI-B.TO: RESEARCH_ONLY. Price is 2.2 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.9797064289974747,
+          "percentile": 0.24324324324324326,
+          "contribution": -0.19594128579949494
+        },
+        {
+          "name": "revision",
+          "value": -1.3328695652377318,
+          "percentile": 0.13513513513513514,
+          "contribution": -0.26657391304754635
+        },
+        {
+          "name": "quality",
+          "value": -1.2892090670632783,
+          "percentile": 0.08108108108108109,
+          "contribution": -0.25784181341265566
+        },
+        {
+          "name": "value",
+          "value": -0.7375388044993978,
+          "percentile": 0.21621621621621623,
+          "contribution": -0.14750776089987955
+        },
+        {
+          "name": "lowvol",
+          "value": -0.13525039373873002,
+          "percentile": 0.43243243243243246,
+          "contribution": -0.027050078747746002
+        }
+      ]
+    },
+    {
+      "ticker": "SHOP.TO",
+      "composite": -0.926162187170459,
+      "trend_health": 2.922795908721055,
+      "label": "RESEARCH_ONLY",
+      "why": "SHOP.TO: RESEARCH_ONLY. Price is 2.9 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -1.4663309917133938,
+          "percentile": 0.0,
+          "contribution": -0.29326619834267875
+        },
+        {
+          "name": "revision",
+          "value": 0.9208030627610752,
+          "percentile": 0.8108108108108109,
+          "contribution": 0.18416061255221503
+        },
+        {
+          "name": "quality",
+          "value": 0.004508119006334955,
+          "percentile": 0.6216216216216216,
+          "contribution": 0.000901623801266991
+        },
+        {
+          "name": "value",
+          "value": -1.620172951348483,
+          "percentile": 0.0,
+          "contribution": -0.3240345902696966
+        },
+        {
+          "name": "lowvol",
+          "value": -2.469618174557828,
+          "percentile": 0.0,
+          "contribution": -0.49392363491156555
+        }
+      ]
+    },
+    {
+      "ticker": "GFL.TO",
+      "composite": -0.9711243548813375,
+      "trend_health": 1.044508870553842,
+      "label": "RESEARCH_ONLY",
+      "why": "GFL.TO: RESEARCH_ONLY. Price is 1.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -0.6089157752039926,
+          "percentile": 0.32432432432432434,
+          "contribution": -0.12178315504079854
+        },
+        {
+          "name": "revision",
+          "value": -0.7924696749455118,
+          "percentile": 0.2702702702702703,
+          "contribution": -0.15849393498910236
+        },
+        {
+          "name": "quality",
+          "value": -1.5220635565374245,
+          "percentile": 0.0,
+          "contribution": -0.30441271130748493
+        },
+        {
+          "name": "value",
+          "value": -1.620172951348483,
+          "percentile": 0.0,
+          "contribution": -0.3240345902696966
+        },
+        {
+          "name": "lowvol",
+          "value": -0.31199981637127555,
+          "percentile": 0.35135135135135137,
+          "contribution": -0.06239996327425511
+        }
+      ]
+    },
+    {
+      "ticker": "CAE.TO",
+      "composite": -1.3067547798513706,
+      "trend_health": 5.960923114658249,
+      "label": "RESEARCH_ONLY",
+      "why": "CAE.TO: RESEARCH_ONLY. Price is 6.0 ATRs above its 200-day trend.",
+      "factor_scores": [
+        {
+          "name": "momentum",
+          "value": -1.0293660700244343,
+          "percentile": 0.16216216216216217,
+          "contribution": -0.20587321400488684
+        },
+        {
+          "name": "revision",
+          "value": -2.110509260978439,
+          "percentile": 0.0,
+          "contribution": -0.42210185219568774
+        },
+        {
+          "name": "quality",
+          "value": -1.2029820629931118,
+          "percentile": 0.10810810810810811,
+          "contribution": -0.24059641259862236
+        },
+        {
+          "name": "value",
+          "value": -1.2206493254294895,
+          "percentile": 0.05405405405405406,
+          "contribution": -0.2441298650858979
+        },
+        {
+          "name": "lowvol",
+          "value": -0.9702671798313789,
+          "percentile": 0.13513513513513514,
+          "contribution": -0.19405343596627578
+        }
+      ]
+    }
+  ]
+}
