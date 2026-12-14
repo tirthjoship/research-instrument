@@ -2,7 +2,6 @@
 from adapters.visualization.portfolio_view import (
     PortfolioRow,
     enrich_holdings,
-    split_flagged_healthy,
     top5_weight,
 )
 from domain.models import Holding
@@ -67,14 +66,3 @@ def test_top5_weight():
         for i, w in enumerate([30, 25, 20, 10, 8, 4, 3])
     ]
     assert abs(top5_weight(rows) - (30 + 25 + 20 + 10 + 8)) < 0.01
-
-
-def test_split_flagged_healthy():
-    rows = [
-        PortfolioRow("A", "Tech", 10, 0, 0, 0, 0, "REDUCE", "", None, 1.0, 0),
-        PortfolioRow("B", "Tech", 10, 0, 0, 0, 0, "HOLD", "", None, 1.0, 0),
-        PortfolioRow("C", "Tech", 10, 0, 0, 0, 0, "REVIEW", "", None, 1.0, 0),
-    ]
-    flagged, healthy = split_flagged_healthy(rows)
-    assert [r.ticker for r in flagged] == ["A", "C"]  # REDUCE before REVIEW
-    assert [r.ticker for r in healthy] == ["B"]

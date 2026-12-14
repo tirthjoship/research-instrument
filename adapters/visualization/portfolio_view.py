@@ -11,9 +11,6 @@ from typing import Any
 
 from domain.models import Holding
 
-_FLAG_ORDER = {"REDUCE": 0, "TRIM": 1, "REVIEW": 2}
-_FLAGGED = set(_FLAG_ORDER)
-
 
 @dataclass(frozen=True)
 class PortfolioRow:
@@ -99,14 +96,3 @@ def enrich_holdings(
 
 def top5_weight(rows: list[PortfolioRow]) -> float:
     return sum(sorted((r.weight for r in rows), reverse=True)[:5])
-
-
-def split_flagged_healthy(
-    rows: list[PortfolioRow],
-) -> tuple[list[PortfolioRow], list[PortfolioRow]]:
-    flagged = sorted(
-        (r for r in rows if r.verdict in _FLAGGED),
-        key=lambda r: _FLAG_ORDER[r.verdict],
-    )
-    healthy = [r for r in rows if r.verdict not in _FLAGGED]
-    return flagged, healthy

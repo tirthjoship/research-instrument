@@ -13,22 +13,9 @@ from __future__ import annotations
 from adapters.visualization.price_cache import _fetch_recent_news_impl
 from application.news_context import NewsItem
 from domain.regime import Regime
+from domain.variance_decomposition import SECTOR_ETF
 
-# GICS sector name (the taxonomy adapters/data/sector_provider.py normalizes
-# to) -> standard SPDR Select Sector ETF ticker.
-_SECTOR_ETF: dict[str, str] = {
-    "Information Technology": "XLK",
-    "Financials": "XLF",
-    "Health Care": "XLV",
-    "Consumer Discretionary": "XLY",
-    "Consumer Staples": "XLP",
-    "Materials": "XLB",
-    "Industrials": "XLI",
-    "Energy": "XLE",
-    "Utilities": "XLU",
-    "Real Estate": "XLRE",
-    "Communication Services": "XLC",
-}
+_SECTOR_ETF = SECTOR_ETF
 
 
 def risk_regime_fact(regime: Regime) -> str:

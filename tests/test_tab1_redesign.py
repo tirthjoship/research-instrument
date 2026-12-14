@@ -229,3 +229,104 @@ def test_research_candidates_render_no_raise(tmp_path: object) -> None:
     from adapters.visualization.tabs import research_candidates
 
     research_candidates.render(reports_dir=str(tmp_path))
+
+
+# ---------------------------------------------------------------------------
+# P2b-1 Task 10: screener source caption
+# ---------------------------------------------------------------------------
+
+
+def test_screen_source_caption_shows_date_and_dir() -> None:
+    from adapters.visualization.tabs.research_candidates import (
+        build_screen_source_caption,
+    )
+
+    cap = build_screen_source_caption("2026-12-10", "data/reports", 3)
+    assert cap == "Screen from 2026-12-10 · data/reports"
+
+
+def test_screen_source_caption_stale_hint_after_8_days() -> None:
+    from adapters.visualization.tabs.research_candidates import (
+        build_screen_source_caption,
+    )
+
+    fresh = build_screen_source_caption("2026-12-05", "data/reports", 8)
+    stale = build_screen_source_caption("2026-12-04", "data/reports", 9)
+    assert "sync-screens" not in fresh
+    assert "Screen from 2026-12-04 · data/reports" in stale
+    assert (
+        "Newer screens are committed to main by the daily bot — "
+        "run scripts/sync-screens.sh." in stale
+    )
+    assert "sync-screens" not in build_screen_source_caption("?", "d", None)
+
+
+def _write_screen(d: Path, as_of: str) -> None:
+    import json
+
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"screen_{as_of}.json").write_text(
+        json.dumps({"as_of": as_of, "candidates": [], "universe_size": 1})
+    )
+
+
+def test_pick_us_screen_dir_prefers_newer_synced_screen(tmp_path: Path) -> None:
+    from adapters.visualization.tabs.research_candidates import pick_us_screen_dir
+
+    sample, synced = tmp_path / "sample", tmp_path / "reports"
+    _write_screen(sample, "2026-12-01")
+    _write_screen(synced, "2026-12-12")
+    assert pick_us_screen_dir(str(sample), str(synced)) == str(synced)
+
+
+def test_pick_us_screen_dir_keeps_primary_when_newer_or_tied(tmp_path: Path) -> None:
+    from adapters.visualization.tabs.research_candidates import pick_us_screen_dir
+
+    sample, synced = tmp_path / "sample", tmp_path / "reports"
+    _write_screen(sample, "2026-12-12")
+    _write_screen(synced, "2026-12-12")
+    assert pick_us_screen_dir(str(sample), str(synced)) == str(sample)
+    _write_screen(sample, "2026-12-13")
+    assert pick_us_screen_dir(str(sample), str(synced)) == str(sample)
+    assert pick_us_screen_dir(str(sample), str(tmp_path / "missing")) == str(sample)
+
+
+def test_synced_screen_wins_but_cited_cases_still_load_from_context_dir(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    """Final review T10b: when the synced data/reports screen is newer, only
+    the screen JSON comes from there; cited cases (never synced) still load
+    from the context dir instead of silently vanishing."""
+    import json
+    import shutil
+
+    from streamlit.testing.v1 import AppTest
+
+    from adapters.visualization.tabs import research_candidates as rc
+
+    ctx, synced = tmp_path / "ctx", tmp_path / "synced"
+    ctx.mkdir()
+    synced.mkdir()
+    shutil.copy("data/sample/screen_2026-07-17.json", ctx)
+    shutil.copy("data/sample/screen_cited_cases.json", ctx)
+    newer = json.loads(Path("data/sample/screen_2026-07-17.json").read_text())
+    newer["as_of"] = "2026-07-20"
+    (synced / "screen_2026-07-20.json").write_text(json.dumps(newer))
+    monkeypatch.setattr(rc, "SYNCED_SCREENS_DIR", str(synced))  # type: ignore[attr-defined]
+
+    dirs = rc.resolve_screen_dirs(str(ctx), str(synced))
+    assert dirs.screen == str(synced)
+    assert dirs.cases == str(ctx)
+    assert dirs.ic == str(ctx)
+
+    def app(context_dir: str) -> None:
+        from adapters.visualization.tabs import research_candidates as rc2
+
+        rc2.render(reports_dir=context_dir)
+
+    at = AppTest.from_function(app, default_timeout=60, args=(str(ctx),)).run()
+    assert not at.exception, at.exception
+    caps = [str(c.value) for c in at.caption]
+    assert any(c.startswith(f"Screen from 2026-07-20 · {synced}") for c in caps)
+    html = " ".join(str(m.value) for m in at.markdown)
+    assert "not cached yet" not in html

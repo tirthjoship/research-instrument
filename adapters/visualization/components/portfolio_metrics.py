@@ -12,7 +12,7 @@ def build_hero_html(
     pnl: float,
     pnl_pct: float,
     spy_pct: float | None,
-    needs_review: int,
+    act_on: int,
     total_positions: int,
     top5: float,
 ) -> str:
@@ -26,7 +26,7 @@ def build_hero_html(
         if spy_pct is not None
         else ""
     )
-    review_tip = tooltip("Needs review", "Needs review")
+    review_tip = tooltip("Act on", "Act on")
     conc_tip = tooltip("Concentration (top 5)", "Concentration")
     return (
         '<div class="ri-metric-row">'
@@ -44,8 +44,8 @@ def build_hero_html(
         "</div>"
         "<div>"
         f'<div class="ri-metric-lab">{review_tip}</div>'
-        f'<div class="ri-metric-num" style="color:#B45309;">{needs_review}</div>'
-        f'<div style="font-size:.72rem;color:var(--ri-muted);">of {total_positions} positions</div>'
+        f'<div class="ri-metric-num" style="color:#B45309;">{act_on}</div>'
+        f'<div style="font-size:.72rem;color:var(--ri-muted);">this week, on Home · {total_positions} positions</div>'
         "</div>"
         "<div>"
         f'<div class="ri-metric-lab">{conc_tip}</div>'

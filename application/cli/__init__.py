@@ -22,6 +22,7 @@ from . import (  # noqa: F401
     data_commands,
     ml_commands,
     portfolio_commands,
+    review_commands,
     scan_commands,
     screen_commands,
     track_record_commands,

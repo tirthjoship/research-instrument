@@ -9,7 +9,7 @@ import tempfile
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from time import sleep as _time_sleep
 from time import time as _time_time
@@ -17,44 +17,43 @@ from typing import Any
 
 import streamlit as st
 
-from adapters.visualization.advisor_view import render_advisor_from_environment
+from adapters.visualization.advisor_view import (
+    ledger_source,
+    render_act_on,
+    resolve_act_on,
+)
 from adapters.visualization.book_context import (
+    SAMPLE_REVIEW_PATH,
     SESSION_BRIEF_PATH_KEY,
     SESSION_HOLDINGS_CSV_KEY,
     SESSION_REPORTS_DIR_KEY,
+    SESSION_REVIEW_PATH_KEY,
     SESSION_SAMPLE_REFRESH_BRIEF_KEY,
     SESSION_SAMPLE_REFRESH_REPORTS_KEY,
+    SESSION_SAMPLE_REFRESH_REVIEW_KEY,
     UIBookContext,
     resolve_ui_book_context,
 )
-from adapters.visualization.card_fetch import (
-    _home_evidence_card,
-    fetch_card,
-    get_case_on_expand,
-    implied_cost,
-    window_returns,
+from adapters.visualization.card_fetch import fetch_card, window_returns
+from adapters.visualization.components.decision_card import _case_html
+from adapters.visualization.components.evidence_chip import render_evidence_chip
+from adapters.visualization.components.onboarding import render_book_banner_html
+from adapters.visualization.components.review_cards import (
+    idea_card_html,
+    look_into_card_html,
+    review_header_html,
+    show_all_rows,
 )
-from adapters.visualization.components.decision_card import (
-    render_collapsed_row,
-    render_expanded_card,
-    render_verdict_rubric_block,
-)
-from adapters.visualization.components.evidence_chip import (
-    render_evidence_chip,
-    render_evidence_chip_by_key,
-)
-from adapters.visualization.components.expandable_row import render_toggle_row
-from adapters.visualization.components.formatters import status_pill_html
-from adapters.visualization.components.onboarding import render_sample_banner_html
-from adapters.visualization.components.proof_tile import render_tile
-from adapters.visualization.components.tooltip import tooltip
 from adapters.visualization.data_loader import (
     load_brief_summary,
-    load_latest_screen,
     load_weekly_brief,
+    load_weekly_review,
     staleness_days,
 )
-from adapters.visualization.holdings_syncer import rebuild_weekly_brief_cached
+from adapters.visualization.holdings_syncer import (
+    rebuild_weekly_brief_cached,
+    rebuild_weekly_review,
+)
 from adapters.visualization.run_gate import RUN_GATE_HELP, evaluate_run_gate
 from adapters.visualization.run_gate import get_last_run_ts as _gate_get_last_run_ts
 from adapters.visualization.run_gate import is_processing as _gate_is_processing
@@ -70,14 +69,12 @@ from application.personal_case_facts import (
     personal_case_news,
 )
 from application.runtime_guard import holdings_upload_enabled
+from application.weekly_review_use_case import WeeklyReview
 from domain.case_models import CaseContext
-from domain.discipline import Verdict
 from domain.evidence_rag import RagColor
 from domain.evidence_registry import EvidenceEntry
 from domain.evidence_registry import Verdict as EvidenceVerdict
 from domain.evidence_registry import entries_by_verdict
-from domain.risk_rubric import classify_net_beta, classify_systematic_share
-from domain.screen_diagnostics import ScreenDiagnostics, ScreenVerdict, classify_screen
 
 
 # st.fragment fallback: no-op decorator if the Streamlit version doesn't have it.
@@ -94,12 +91,11 @@ _SUMMARY_PATH = "data/personal/brief_summary.json"
 _BRIEF_MD_PATH = "data/personal/weekly_brief.md"
 _ADHERENCE_PATH = "data/personal/adherence_log.jsonl"
 _REPORTS_DIR = "data/reports"
-_SCREEN_COVERAGE_FLOOR = 0.5  # mirrors research_candidates.py
 
 
-def _render_onboarding_html() -> str:
-    """Return compact sample-book banner HTML for the Home tab."""
-    return render_sample_banner_html()
+def _render_onboarding_html(ctx: UIBookContext) -> str:
+    """Book banner for the Home tab: the sample's text, or the uploaded count."""
+    return render_book_banner_html(ctx.is_sample, len(ctx.book))
 
 
 def _clear_tab_loading_overlay() -> None:
@@ -119,209 +115,7 @@ def _clear_tab_loading_overlay() -> None:
     )
 
 
-def _parse_screen_diagnostics(
-    screen: dict[str, Any] | None,
-) -> ScreenDiagnostics | None:
-    """Parse ScreenDiagnostics from a screen JSON dict.
-
-    Mirrors the same defensive parsing used in research_candidates.py.
-    Returns None when diagnostics are absent or malformed.
-    """
-    if screen is None:
-        return None
-    raw_diag = screen.get("diagnostics")
-    if not isinstance(raw_diag, dict):
-        return None
-    try:
-        return ScreenDiagnostics(
-            scanned=int(raw_diag["scanned"]),
-            had_history=int(raw_diag["had_history"]),
-            above_trend=int(raw_diag["above_trend"]),
-            cleared=int(raw_diag["cleared"]),
-        )
-    except (KeyError, ValueError, TypeError):
-        return None
-
-
-def _screen_tile_content(
-    screen: dict[str, Any] | None,
-) -> tuple[str, str | None, str, str]:
-    """Derive honest (number, stamp, tone, sub) for the screen evidence tile.
-
-    Rules:
-    - HAS_CANDIDATES  → "{cleared} cleared / {scanned}" · no stamp · muted
-    - UNDER_POWERED   → "screen under-powered" · no stamp · muted
-    - EARNED_ABSTENTION → "{scanned} scanned / 0 cleared" · no stamp · muted
-    - No diagnostics (old JSON) → "screen: re-run" · no stamp · muted
-    - No screen file → "—" · no stamp · muted
-
-    The =EMH / ABSTAINED stamp is NEVER applied here — it belongs only on the
-    return-model falsification tiles (directional accuracy, Rank-IC).
-    """
-    if screen is None:
-        return "—", None, "muted", "No screen file found (DATA GAP)."
-
-    diag = _parse_screen_diagnostics(screen)
-
-    if diag is None:
-        # Old cached JSON without diagnostics: neutral, no verdict claim
-        return (
-            "screen: re-run",
-            None,
-            "muted",
-            "Screen diagnostics unavailable — re-run screen-candidates for a full readout.",
-        )
-
-    verdict = classify_screen(diag, _SCREEN_COVERAGE_FLOOR)
-
-    if verdict == ScreenVerdict.HAS_CANDIDATES:
-        return (
-            f"{diag.cleared} cleared / {diag.scanned}",
-            None,
-            "muted",
-            f"{diag.cleared} name(s) cleared every gate this week.",
-        )
-    if verdict == ScreenVerdict.UNDER_POWERED:
-        return (
-            "screen under-powered",
-            None,
-            "muted",
-            f"Only {diag.had_history} of {diag.scanned} had usable price history.",
-        )
-    # EARNED_ABSTENTION: all names scored, none cleared the bar
-    return (
-        f"{diag.scanned} scanned / 0 cleared",
-        None,
-        "muted",
-        "All names scored — none cleared the evidence bar this week.",
-    )
-
-
-def _gauge(share: float) -> Any:
-    import plotly.graph_objects as go
-
-    fig = go.Figure(
-        go.Indicator(
-            mode="gauge+number",
-            value=share * 100,
-            number={"suffix": "%", "font": {"size": 22}},
-            gauge={
-                "axis": {"range": [0, 100], "visible": False},
-                "bar": {"color": "#1D4ED8"},
-                "threshold": {
-                    "line": {"color": "#B91C1C", "width": 2},
-                    "thickness": 0.9,
-                    "value": 60,
-                },
-            },
-        )
-    )
-    fig.update_layout(
-        height=120,
-        margin={"l": 8, "r": 8, "t": 8, "b": 8},
-        paper_bgcolor="rgba(0,0,0,0)",
-    )
-    return fig
-
-
-_NEEDS_REVIEW: set[str] = {"REDUCE", "TRIM", "REVIEW"}
-_CASE_PENDING: object = (
-    object()
-)  # sentinel: background thread not yet done for this ticker
-
-
-def _render_book_strip_html(
-    *,
-    need_review: int,
-    total: int,
-    vs_market: float | None,
-    net_beta: float | None,
-    regime: str,
-    screen_cleared: int,
-    screen_universe: int,
-) -> str:
-    t_review = render_tile(
-        label=render_evidence_chip_by_key("need_review", compact=True),
-        number=f"{need_review} / {total}",
-        tone="crimson" if need_review else "muted",
-        sub="holdings a rule fired on",
-    )
-    vm = "—" if vs_market is None else f"{vs_market:+.1f}%"
-    t_vm = render_tile(
-        label=render_evidence_chip_by_key("vs_market_1y", compact=True),
-        number=vm,
-        tone="muted",
-        sub="realized, vs SPY",
-    )
-    nb_label = render_evidence_chip_by_key("net_beta", compact=True)
-    if net_beta is None:
-        t_nb = render_tile(
-            label=nb_label, number="—", tone="muted", sub="no macro data"
-        )
-    else:
-        band = classify_net_beta(net_beta).value
-        t_nb = render_tile(
-            label=nb_label,
-            number=f"{net_beta:.2f}",
-            stamp=band.upper(),
-            tone="muted",
-            sub=f"moves ~{net_beta:.2f}x the market",
-        )
-    t_scr = render_tile(
-        label=render_evidence_chip_by_key("screen_cleared", compact=True),
-        number=str(screen_cleared),
-        tone="green" if screen_cleared else "muted",
-        sub=f"cleared of {screen_universe}",
-    )
-    regime_badge = (
-        f"<span style=\"font-family:'IBM Plex Mono';font-size:10px;text-transform:uppercase;"
-        f'color:#0F6E80;background:#e6f1f3;border-radius:6px;padding:2px 7px;margin-left:8px">'
-        f"{regime}</span>"
-    )
-    return (
-        f"<div>"
-        f'<div style="display:flex;align-items:center;margin-bottom:8px">'
-        f"<span style=\"font-family:'IBM Plex Mono';font-size:10px;text-transform:uppercase;color:#94a8ad\">Macro regime</span>"
-        f"{regime_badge}</div>"
-        f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">'
-        f"{t_review}{t_vm}{t_nb}{t_scr}</div></div>"
-    )
-
-
-def _render_book_health_html(systematic_share: float) -> str:
-    pct = round(systematic_share * 100)
-    band = classify_systematic_share(systematic_share).value  # e.g. "Macro-leaning"
-    flag = (
-        '<span style="color:#C9810E">&#x2691; above the 60% flag</span>'
-        if systematic_share >= 0.60
-        else ""
-    )
-    ring = (
-        f'<div style="width:54px;height:54px;border-radius:50%;flex-shrink:0;'
-        f"background:conic-gradient(#0F6E80 {pct}%, #eef2f3 0);display:flex;"
-        f'align-items:center;justify-content:center">'
-        f'<div style="width:40px;height:40px;border-radius:50%;background:#fff;display:flex;'
-        f"align-items:center;justify-content:center;font-family:Fraunces,serif;"
-        f'font-weight:800;font-size:13px">{pct}%</div></div>'
-    )
-    return (
-        f'<div style="display:flex;align-items:center;gap:14px;background:#fff;'
-        f'border:1px solid #dde7e9;border-radius:12px;padding:12px 15px;margin-top:12px">'
-        f"{ring}"
-        f"<div><div style=\"font-family:'IBM Plex Mono';font-size:10px;"
-        f'text-transform:uppercase;color:#94a8ad">'
-        f"Book health &mdash; "
-        f'{render_evidence_chip_by_key("systematic_share", compact=True)}</div>'
-        f'<div style="font-size:13px;margin-top:3px"><b>{pct}% {band.lower()}</b> &middot; {flag} &mdash; '
-        f"adding another same-direction name won't diversify.</div></div></div>"
-    )
-
-
-def _needs_review_cards(
-    holdings: list[dict[str, Any]],
-) -> list[tuple[str, dict[str, Any]]]:
-    """Return (ticker, holding) pairs for holdings that need review."""
-    return [(h["ticker"], h) for h in holdings if h.get("verdict") in _NEEDS_REVIEW]
+_CASE_PENDING: object = object()  # sentinel: background fetch not done for this ticker
 
 
 #: seconds between tickers in the background case-fetch worker below. Each
@@ -400,112 +194,6 @@ def _launch_case_fetcher(
     threading.Thread(target=_worker, daemon=True).start()
 
 
-def _render_one_holding(
-    ticker: str,
-    h: dict[str, Any],
-    summarizer: object,
-    cached_case: object = _CASE_PENDING,
-) -> None:
-    """Render one holding as a merged row + chevron toggle with expanded card.
-
-    This is the inner implementation.  Production callers must use
-    ``_render_one_holding_fragment`` (the ``st.fragment``-wrapped version) so
-    that each row gets an isolated render cycle in Streamlit (spec §7).
-
-    ``cached_case``: when provided (not ``_CASE_PENDING``), skips the Gemini
-    call and uses the pre-fetched result.  Pass ``_CASE_PENDING`` (default)
-    to fall back to the live path (tests and first-render edge cases only).
-    """
-    from adapters.visualization.price_cache import (  # noqa: PLC0415
-        fetch_price_history,
-        fetch_prices,
-    )
-
-    card = fetch_card(ticker)
-    verdict = Verdict(str(h["verdict"]))
-    unrealized = h.get("unrealized_pct")
-    unrealized_f = float(unrealized) if unrealized is not None else None
-    oneliner = str(h.get("why", ""))
-
-    price_data = fetch_prices((ticker,)).get(ticker, {})
-    live_price: float | None = price_data.get("price")
-
-    hist = fetch_price_history(ticker) or {}
-    closes: list[float] = hist.get("closes") or []
-
-    cost = implied_cost(live_price, unrealized_f)
-    rets = window_returns(closes)
-
-    row_html = render_collapsed_row(
-        card,
-        verdict=verdict,
-        name=ticker,
-        unrealized_pct=unrealized_f,
-        oneliner=oneliner,
-    )
-
-    def _detail() -> None:
-        if cached_case is _CASE_PENDING:
-            # Background thread not yet done for this ticker — show placeholder
-            st.caption(
-                "⟳  Case loading in background — return to this tab to see full analysis."
-            )
-        else:
-            # cached_case may be None (fetch failed) or a CaseResult (possibly
-            # data_gap=True) — render_expanded_card/_case_html already give
-            # both the same honest "no evidence found" treatment.
-            st.markdown(
-                render_expanded_card(
-                    card,
-                    case=cached_case,
-                    verdict=verdict,
-                    name=ticker,
-                    unrealized_pct=unrealized_f,
-                    means=oneliner,
-                    price=live_price,
-                    cost=cost,
-                    returns=rets,
-                    reliability="measured forward; see Trust",
-                ),
-                unsafe_allow_html=True,
-            )
-
-    render_toggle_row(
-        row_html=row_html, session_key=f"nr_open_{ticker}", detail=_detail
-    )
-
-
-# Fragment-wrapped version for production use (each row independent render cycle).
-# In bare mode (CI/tests), st.fragment silently no-ops — _render_needs_review calls
-# _render_one_holding directly so tests can capture the output.
-_render_one_holding_fragment: Any = _fragment(_render_one_holding)
-
-
-def _render_needs_review_html(holdings: list[dict[str, Any]]) -> str:
-    rows = []
-    for h in holdings:
-        if h.get("verdict") not in _NEEDS_REVIEW:
-            continue
-        ticker = str(h.get("ticker", "?"))
-        card = _home_evidence_card(ticker)
-        unrealized = h.get("unrealized_pct")
-        rows.append(
-            render_collapsed_row(
-                card,
-                verdict=Verdict(str(h["verdict"])),
-                name=ticker,
-                unrealized_pct=float(unrealized) if unrealized is not None else None,
-                oneliner=str(h.get("why", "")),
-            )
-        )
-    if not rows:
-        return (
-            '<div class="ws-card" style="padding:12px 16px;color:#1F9254">'
-            "Nothing needs review this week — all positions within discipline.</div>"
-        )
-    return f'<div class="ws-card" style="padding:0">{"".join(rows)}</div>'
-
-
 _HOME_CASES_KEY = "_home_holding_cases"  # dict[ticker -> CaseResult|None]
 _HOME_FETCH_STARTED_KEY = "_home_fetch_started"
 _HOME_FETCH_LANDED_KEY = "_home_fetch_landed"  # one-shot: already reran on completion
@@ -542,12 +230,25 @@ def _replace_tracked_tmp_dir(session_key: str, new_dir: str) -> None:
 _GATE_NAME = "home_brief"
 
 
+def _review_failed_marker(progress_path: str) -> str:
+    return f"{progress_path}.review_failed"
+
+
+def _review_rebuild_failed() -> bool:
+    """True when this session's latest rebuild could not write the review."""
+    progress_path = st.session_state.get(_HOME_BRIEF_PROGRESS_PATH_KEY)
+    return bool(progress_path) and os.path.exists(
+        _review_failed_marker(str(progress_path))
+    )
+
+
 def _start_dashboard_rebuild_background(
     holdings_csv: str | None = None,
     out_path: str | None = None,
     progress_path: str | None = None,
 ) -> None:
-    """Rebuild brief_summary.json in a daemon thread (non-blocking).
+    """Rebuild brief_summary.json, then weekly_review.json next to it, in a
+    daemon thread (non-blocking). The .done marker is written only after both.
 
     ``holdings_csv``/``out_path`` default to the personal dogfood paths; the
     session-upload path passes a session/temp pair so the rebuild never
@@ -562,7 +263,15 @@ def _start_dashboard_rebuild_background(
     st.session_state[_HOME_BRIEF_STARTED_AT_KEY] = _time_time()
     st.session_state[_HOME_BRIEF_PROGRESS_PATH_KEY] = progress_path
     st.session_state.pop("home_brief_rebuild_error", None)
+    st.session_state.pop("home_review_rebuild_error", None)
     _gate_set_processing(_GATE_NAME, True)
+    if progress_path is not None:
+        with contextlib.suppress(OSError):
+            os.remove(_review_failed_marker(progress_path))
+
+    brief_md = Path(out_path or "data/personal/weekly_brief.md")
+    brief_summary = str(brief_md.with_name("brief_summary.json"))
+    review_out = str(brief_md.with_name("weekly_review.json"))
 
     def _worker() -> None:
         try:
@@ -573,6 +282,17 @@ def _start_dashboard_rebuild_background(
             )
         except Exception:  # noqa: BLE001
             st.session_state["home_brief_rebuild_error"] = True
+        else:
+            # A failed review must not mark the (good) brief as failed.
+            try:
+                rebuild_weekly_review(holdings_csv, brief_summary, review_out)
+            except Exception:  # noqa: BLE001
+                # session_state from a thread is unreliable; the marker file
+                # is what Home reads (see _review_rebuild_failed).
+                st.session_state["home_review_rebuild_error"] = True
+                if progress_path is not None:
+                    with contextlib.suppress(OSError):
+                        Path(_review_failed_marker(progress_path)).write_text("1")
         finally:
             # Best-effort — a background thread's st.session_state write has
             # no ScriptRunContext and is not reliably observed by the polling
@@ -610,11 +330,13 @@ def _trigger_brief_run(ctx: UIBookContext) -> None:
     _replace_tracked_tmp_dir(_HOME_BRIEF_RUN_TMP_DIR_KEY, tmp_dir)
     out_path = str(Path(tmp_dir) / "weekly_brief.md")
     brief_path = str(Path(tmp_dir) / "brief_summary.json")
+    review_path = str(Path(tmp_dir) / "weekly_review.json")
     progress_path = str(Path(tmp_dir) / "rebuild_progress.json")
 
     if ctx.is_sample:
         st.session_state[SESSION_SAMPLE_REFRESH_BRIEF_KEY] = brief_path
         st.session_state[SESSION_SAMPLE_REFRESH_REPORTS_KEY] = _REPORTS_DIR
+        st.session_state[SESSION_SAMPLE_REFRESH_REVIEW_KEY] = review_path
         _start_dashboard_rebuild_background(
             holdings_csv="data/sample/sample_book.csv",
             out_path=out_path,
@@ -624,6 +346,7 @@ def _trigger_brief_run(ctx: UIBookContext) -> None:
         holdings_csv = st.session_state.get(SESSION_HOLDINGS_CSV_KEY)
         st.session_state[SESSION_BRIEF_PATH_KEY] = brief_path
         st.session_state[SESSION_REPORTS_DIR_KEY] = _REPORTS_DIR
+        st.session_state[SESSION_REVIEW_PATH_KEY] = review_path
         _start_dashboard_rebuild_background(
             holdings_csv=holdings_csv,
             out_path=out_path,
@@ -763,17 +486,16 @@ def _ensure_evidence_fetch_started(
     _launch_case_fetcher(cards, summarizer, cases, reports_dir)
 
 
-def _render_needs_review_status(cards: list[tuple[str, dict[str, Any]]]) -> None:
-    """Single status region for the needs-review evidence fetch.
+def _render_case_fetch_status(cards: list[tuple[str, dict[str, Any]]]) -> None:
+    """Single status region for the Look-into cited-case fetch.
 
     One live progress bar while fetching; auto-lands on "Evidence ready" with
-    exactly one full rerun once every holding is done (so the per-row
-    expanders, rendered outside this fragment's scope, pick up the finished
-    ``cases`` dict) — no Fetch/Refresh button, ever.
+    exactly one full rerun once every ticker is done (so the case expanders,
+    rendered outside this fragment's scope, pick up the finished ``cases``
+    dict) — no Fetch/Refresh button, ever.
 
     This is the inner implementation; production callers must use
-    ``_render_needs_review_status_fragment`` (mirrors ``_render_one_holding`` /
-    ``_render_one_holding_fragment``) so the status region gets its own
+    ``_render_case_fetch_status_fragment`` so the status region gets its own
     ``st.fragment`` polling cycle.
     """
     cases: dict[str, Any] = st.session_state.get(_HOME_CASES_KEY, {})
@@ -794,163 +516,134 @@ def _render_needs_review_status(cards: list[tuple[str, dict[str, Any]]]) -> None
     st.success(f"Evidence ready for {total} holdings.", icon="✅")
 
 
-_render_needs_review_status_fragment: Any = _fragment(run_every=timedelta(seconds=2))(
-    _render_needs_review_status
+_render_case_fetch_status_fragment: Any = _fragment(run_every=timedelta(seconds=2))(
+    _render_case_fetch_status
 )
 
+_LOOK_INTO_CASE_TITLE = "The case — Google AI, from cited sources"
 
-_VERDICT_FILTER_KEY = "nr_verdict_filter"  # "all" | "REDUCE" | "TRIM" | "REVIEW"
 
-
-def _render_verdict_filter_chips(holdings: list[dict[str, Any]]) -> str:
-    """Render All/Reduce/Trim/Review chip buttons above the Needs Review list.
-
-    Returns the currently-selected filter value ("all" or a Verdict string).
-    Uses st.session_state (not a widget's own return) so the selection
-    survives the fragment reruns that redraw individual rows.
-    """
-    counts: dict[str, int] = {"REDUCE": 0, "TRIM": 0, "REVIEW": 0}
-    for h in holdings:
-        v = h.get("verdict")
-        if v in counts:
-            counts[v] += 1
-    total = sum(counts.values())
-    current = st.session_state.get(_VERDICT_FILTER_KEY, "all")
-
-    labels = [
-        ("all", f"All ({total})"),
-        ("REDUCE", f"Reduce ({counts['REDUCE']})"),
-        ("TRIM", f"Trim ({counts['TRIM']})"),
-        ("REVIEW", f"Review ({counts['REVIEW']})"),
+def _look_into_case_cards(review: WeeklyReview) -> list[tuple[str, dict[str, Any]]]:
+    """(ticker, context) pairs for the cited-case fetch: the Look-into names only."""
+    return [
+        (
+            t,
+            {
+                "ticker": t,
+                "verdict": "LOOK_INTO",
+                "why": f"Number {n} on this week's look-into list.",
+            },
+        )
+        for n, t in enumerate(review.look_into, start=1)
     ]
-    cols = st.columns(4)
-    for col, (value, label) in zip(cols, labels):
-        with col:
-            if st.button(
-                label,
-                key=f"nr_filter_{value}",
-                type="primary" if current == value else "secondary",
-                use_container_width=True,
-            ):
-                st.session_state[_VERDICT_FILTER_KEY] = value
-                st.rerun()
-    return str(st.session_state.get(_VERDICT_FILTER_KEY, "all"))
 
 
-def _render_needs_review(holdings: list[dict[str, Any]], reports_dir: str) -> None:
-    """Render holdings using background-fetched case data (fully automatic)."""
-    cards = _needs_review_cards(holdings)
+def _start_look_into_case_fetch(
+    review: WeeklyReview, reports_dir: str
+) -> list[tuple[str, dict[str, Any]]]:
+    """Start the background cited-case fetch for the Look-into tickers, once."""
+    cards = _look_into_case_cards(review)
     if not cards:
-        st.markdown(_render_needs_review_html([]), unsafe_allow_html=True)
-        return
-
-    summarizer = select_case_summarizer()
-
+        return cards
     if _HOME_CASES_KEY not in st.session_state:
         st.session_state[_HOME_CASES_KEY] = {}
         st.session_state[_HOME_FETCH_STARTED_KEY] = False
         st.session_state[_HOME_FETCH_LANDED_KEY] = False
-
     cases: dict[str, Any] = st.session_state[_HOME_CASES_KEY]
-
-    _ensure_evidence_fetch_started(cards, summarizer, cases, reports_dir)
-    _render_needs_review_status_fragment(cards)
-
-    selected = _render_verdict_filter_chips([h for _, h in cards])
-    visible = (
-        cards
-        if selected == "all"
-        else [(ticker, h) for ticker, h in cards if h.get("verdict") == selected]
-    )
-
-    for ticker, h in visible:
-        cached = cases.get(ticker, _CASE_PENDING)
-        _render_one_holding_fragment(ticker, h, summarizer, cached)
+    _ensure_evidence_fetch_started(cards, select_case_summarizer(), cases, reports_dir)
+    return cards
 
 
-def _render_doing_well(holdings: list[dict[str, Any]], reports_dir: str) -> None:
-    """HOLD/ADD_OK holdings — same expandable-row treatment as Needs Review,
-    just nothing flagged. Upgrades the old one-line 'Holding steady · N' caption."""
-    from adapters.visualization.price_cache import (  # noqa: PLC0415
-        fetch_price_history,
-        fetch_prices,
-    )
-
-    steady = [h for h in holdings if h.get("verdict") in ("HOLD", "ADD_OK")]
-    if not steady:
-        return
+def _render_look_into(review: WeeklyReview, reports_dir: str) -> None:
+    n = len(review.look_into)
     st.markdown(
-        f'<div class="ri-sec">HOLDING STEADY — {len(steady)}, NOTHING TO ACTION</div>',
+        f'<div class="ri-sec">LOOK INTO — {n} TO RESEARCH THIS WEEK</div>',
         unsafe_allow_html=True,
     )
-    summarizer = select_case_summarizer()
-    for h in steady:
-        ticker = str(h["ticker"])
-        card = fetch_card(ticker)
-        verdict = Verdict(str(h["verdict"]))
-        unrealized = h.get("unrealized_pct")
-        unrealized_f = float(unrealized) if unrealized is not None else None
-        row_html = render_collapsed_row(
-            card,
-            verdict=verdict,
-            name=ticker,
-            unrealized_pct=unrealized_f,
-            oneliner=str(h.get("why", "")),
+    if not n:
+        st.caption("Nothing ranked to look into this week.")
+        return
+    cards = _start_look_into_case_fetch(review, reports_dir)
+    _render_case_fetch_status_fragment(cards)
+    cases: dict[str, Any] = st.session_state.get(_HOME_CASES_KEY, {})
+    by_ticker = {h.ticker: h for h in review.holdings}
+    clusters = {c.id: c for c in review.clusters}
+    for ticker in review.look_into:
+        h = by_ticker.get(ticker)
+        if h is None:
+            continue
+        cluster = clusters.get(h.cluster_id)
+        st.markdown(
+            look_into_card_html(h, cluster, cluster.members if cluster else ()),
+            unsafe_allow_html=True,
         )
-
-        def _detail(
-            ticker: str = ticker,
-            card: Any = card,
-            verdict: Verdict = verdict,
-            unrealized_f: float | None = unrealized_f,
-            h: dict[str, Any] = h,
-        ) -> None:
-            price_data = fetch_prices((ticker,)).get(ticker, {})
-            live_price = price_data.get("price")
-            hist = fetch_price_history(ticker) or {}
-            closes = hist.get("closes") or []
-            cost = implied_cost(live_price, unrealized_f)
-            rets = window_returns(closes)
-            case = get_case_on_expand(
-                ticker,
-                card,
-                news=personal_case_news(ticker),
-                expanded=True,
-                summarizer=summarizer,
-                extra_facts=personal_case_extra_facts(
-                    ticker, verdict=str(h.get("verdict", "")), why=str(h.get("why", ""))
-                ),
-                cache_path=f"{reports_dir}/home_cited_cases.json",
-            )
-            st.markdown(
-                render_expanded_card(
-                    card,
-                    case=case,
-                    verdict=verdict,
-                    name=ticker,
-                    unrealized_pct=unrealized_f,
-                    means=str(h.get("why", "")),
-                    price=live_price,
-                    cost=cost,
-                    returns=rets,
-                    reliability="measured forward; see Trust",
-                ),
-                unsafe_allow_html=True,
-            )
-
-        render_toggle_row(
-            row_html=row_html, session_key=f"steady_open_{ticker}", detail=_detail
-        )
+        with st.expander(_LOOK_INTO_CASE_TITLE):
+            case = cases.get(ticker, _CASE_PENDING)
+            if case is _CASE_PENDING:
+                st.caption(
+                    "⟳ Case loading in the background — it appears here when ready."
+                )
+            else:
+                st.markdown(_case_html(case), unsafe_allow_html=True)
 
 
-def _render_honesty_line_html() -> str:
-    return (
-        '<div style="margin-top:12px;font-size:12px;color:#5b7178;background:#fff;'
-        'border:1px dashed #dde7e9;border-radius:10px;padding:9px 13px">'
-        "<b>Why doubt us:</b> our return forecasts test = a coin flip, and the ranking signal is "
-        "FALSIFIED. We show evidence, never forecasts. "
-        '<a href="#" style="color:#0F6E80;font-weight:600;text-decoration:none">'
-        "See the proof → Trust</a></div>"
+def _ideas_caption(summary: dict[str, Any]) -> str:
+    """Name the screen the ideas actually came from: the brief summary's own
+    candidates, screened at the brief's as_of."""
+    base = "Ideas from the weekly brief's screen"
+    as_of = str(summary.get("as_of") or "")
+    if not as_of:
+        return base
+    label = str(summary.get("screen_label") or "")
+    return f"{base}, run {as_of}" + (f" (label {label})" if label else "")
+
+
+def _render_ideas(review: WeeklyReview, summary: dict[str, Any]) -> None:
+    st.markdown(
+        '<div class="ri-sec">IDEAS — FROM THE SCREEN, NOT YET TRACKED</div>',
+        unsafe_allow_html=True,
+    )
+    st.caption(_ideas_caption(summary))
+    if not review.ideas:
+        st.caption("No screen ideas this week.")
+    for idea in review.ideas:
+        st.markdown(idea_card_html(idea), unsafe_allow_html=True)
+
+
+def _render_show_all(review: WeeklyReview) -> None:
+    with st.expander(f"Show all {len(review.holdings)} holdings"):
+        st.dataframe(show_all_rows(review), hide_index=True)
+
+
+def _render_act_on(ctx: UIBookContext, review: WeeklyReview) -> None:
+    st.markdown('<div class="ri-sec">ACT ON</div>', unsafe_allow_html=True)
+    local, token = (None, None) if ctx.is_sample else ledger_source()
+    rows, mode = resolve_act_on(
+        ctx.is_sample, review, local, token, date.today().isoformat()[:7]
+    )
+    render_act_on(rows, mode)
+
+
+def _render_review_header(summary: dict[str, Any], review: WeeklyReview) -> None:
+    macro = summary.get("macro") or {}
+    spy_beta = (macro.get("net_beta_by_factor") or {}).get("SPY")
+    sys_share = macro.get("systematic_share")
+    enb = macro.get("enb")
+    vs_market = summary.get("vs_market_1y") or _compute_vs_market_1y(
+        summary.get("holdings", [])
+    )
+    st.markdown(
+        review_header_html(
+            review.as_of,
+            review.regime,
+            vs_market,
+            float(sys_share) if sys_share is not None else None,
+            float(enb) if enb is not None else None,
+            float(spy_beta) if spy_beta is not None else None,
+            len(review.data_gaps),
+            brief_as_of=str(summary.get("as_of", "")) or None,
+        ),
+        unsafe_allow_html=True,
     )
 
 
@@ -1066,6 +759,11 @@ def _stage_csv_upload(uploaded: Any) -> None:
         st.session_state[SESSION_BRIEF_PATH_KEY] = str(
             Path(tmp_dir) / "brief_summary.json"
         )
+        # Reset the review path too: a previous upload's Run click pinned it
+        # to that book's run dir, and book_context prefers the session key.
+        st.session_state[SESSION_REVIEW_PATH_KEY] = str(
+            Path(tmp_dir) / "weekly_review.json"
+        )
         st.session_state[SESSION_REPORTS_DIR_KEY] = _REPORTS_DIR
         st.session_state[SESSION_HOLDINGS_CSV_KEY] = str(session_csv)
         st.session_state.pop(_HOME_CASES_KEY, None)
@@ -1099,8 +797,8 @@ def _handle_onboarding() -> None:
     """Load the book via the resolver (session upload, else sample); show
     sample banner + inline upload CTA. Never auto-reads data/personal/ — that
     stays a CLI-only dogfood path, outside the public UI."""
+    ctx = resolve_ui_book_context()
     if "book" not in st.session_state:
-        ctx = resolve_ui_book_context()
         st.session_state["book"] = ctx.book
         st.session_state["is_sample_book"] = ctx.is_sample
 
@@ -1112,7 +810,7 @@ def _handle_onboarding() -> None:
     upload_key = f"ob_csv_uploader_{ver}"
 
     with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
-        st.markdown(_render_onboarding_html(), unsafe_allow_html=True)
+        st.markdown(_render_onboarding_html(ctx), unsafe_allow_html=True)
         if holdings_upload_enabled():
             uploaded = st.file_uploader(
                 "Upload your holdings",
@@ -1167,23 +865,32 @@ def render(
     path: str | None = None,
     adherence_path: str = _ADHERENCE_PATH,
     reports_dir: str | None = None,
+    review_path: str | None = None,
 ) -> None:
-    # ── Landing door — ALWAYS rendered (FIX A: persistent so CSV/manual stay
-    #    reachable even when a book/brief is loaded).  Button handlers set
-    #    st.session_state["book"] and call st.rerun() so the Front-Desk below
-    #    picks up the new book on the next cycle. ──────────────────────────────
+    """Home: the weekly review — Act on, Look into, Ideas, then show all."""
+    # Landing door — always rendered so the upload stays reachable.
     _handle_onboarding()
     _clear_tab_loading_overlay()
     _poll_dashboard_rebuild()
 
     # Explicit path/reports_dir (tests, or a future personal CLI-driven view)
-    # win; production's no-arg call resolves through the book-context resolver
-    # so cold start / session upload always land on the right artifacts.
+    # win; production's no-arg call resolves through the book-context resolver.
+    # The review always sits next to its brief.
     ctx = resolve_ui_book_context()
+    if review_path is None:
+        review_path = (
+            str(Path(path).with_name("weekly_review.json"))
+            if path is not None
+            else ctx.review_path
+        )
     path = path if path is not None else ctx.brief_path
     reports_dir = reports_dir if reports_dir is not None else ctx.reports_dir
 
     summary = load_brief_summary(path)
+    review = load_weekly_review(review_path)
+    review_failed = _review_rebuild_failed()
+    if review is None and review_failed and ctx.is_sample:
+        review = load_weekly_review(SAMPLE_REVIEW_PATH)
 
     if st.session_state.get(_HOME_BRIEF_PROCESSING_KEY):
         _render_brief_processing_status_fragment()
@@ -1193,7 +900,6 @@ def render(
             "`python -m application.cli weekly-brief --holdings data/personal/holdings.csv`."
         )
 
-    # ── If no brief and no session book, nothing to show below the door ──────
     if summary is None and "book" not in st.session_state:
         st.warning(
             "No structured brief found. Run "
@@ -1203,100 +909,47 @@ def render(
         return
 
     if summary is None:
-        # Session book present (uploaded or sample) but no brief_summary.json —
-        # should not happen in the shipped tree (sample artifacts are
-        # committed); offer an honest Run CTA rather than a dead end.
+        # Session book present but no brief_summary.json — offer an honest
+        # Run CTA rather than a dead end.
         st.info("Book loaded from session. Run weekly-brief to see Front-Desk vitals.")
         _render_run_brief_gate(ctx, None)
         return
 
-    render_advisor_from_environment()
-
     days = staleness_days(summary.get("as_of", ""))
-    if days is not None and days > 8:
+    if ctx.is_sample:
+        # Ruling R11: the committed sample is a fixed snapshot, not a stale book.
+        st.caption(f"Sample data as of {summary.get('as_of', '')}")
+    elif days is not None and days > 8:
         st.error(
             f"Brief is {days} days old — run "
             "`python -m application.cli weekly-brief` for a fresh one."
         )
     _render_run_brief_gate(ctx, days)
 
-    holdings = summary.get("holdings", [])
-    macro = summary.get("macro") or {}
-    sys_share = macro.get("systematic_share")
-
-    # ── Hero headline (Research Instrument system) ──────────────────────────────
-    regime = summary.get("regime", "?")
-    st.markdown(
-        '<div class="ri-h1">A research instrument that knows when not to call it.</div>'
-        '<div class="ri-sub">It earns trust by staying silent when the evidence is thin.</div>',
-        unsafe_allow_html=True,
-    )
-
-    # ── Book strip: 4 vitals (ONE net-beta) ────────────────────────────────────
-    screen = load_latest_screen(reports_dir)
-    cleared = len(screen.get("candidates", [])) if screen else 0
-    universe = screen.get("universe_size", 0) if screen else 0
-    spy_beta = macro.get("net_beta_by_factor", {}).get("SPY")
-    net_beta_val: float | None = float(spy_beta) if spy_beta is not None else None
-    need = sum(1 for h in holdings if h.get("verdict") in _NEEDS_REVIEW)
-    vs_market = summary.get("vs_market_1y") or _compute_vs_market_1y(holdings)
-
-    st.markdown('<div class="ri-sec">YOUR BOOK — TODAY</div>', unsafe_allow_html=True)
-    st.markdown(
-        _render_book_strip_html(
-            need_review=need,
-            total=len(holdings),
-            vs_market=vs_market,
-            net_beta=net_beta_val,
-            regime=str(regime),
-            screen_cleared=cleared,
-            screen_universe=universe,
-        ),
-        unsafe_allow_html=True,
-    )
-    if sys_share is not None:
-        st.markdown(_render_book_health_html(float(sys_share)), unsafe_allow_html=True)
-    st.markdown(_render_honesty_line_html(), unsafe_allow_html=True)
-
-    # ── Concentration flags (optional — keep if present) ─────────────────────
-    concentration = summary.get("concentration", [])
-    if concentration:
-        st.markdown(
-            f'<div class="ri-sec">{tooltip("Concentrated risk","CONCENTRATION FLAGS")}</div>',
-            unsafe_allow_html=True,
+    if review_failed:
+        st.warning(
+            "The weekly review couldn't be rebuilt — showing the last one."
+            if review is not None
+            else "The weekly review couldn't be rebuilt."
         )
-        for flag in concentration:
-            pill = status_pill_html(
-                "warning" if flag.get("soft_warning") else "danger", "FLAG"
-            )
-            st.markdown(
-                f'<div class="ws-card" style="padding:8px 14px;margin-bottom:6px;">'
-                f"{pill} {flag.get('descriptor', '')}"
-                "</div>",
-                unsafe_allow_html=True,
-            )
-        st.divider()
 
-    # ── Needs-review rows ────────────────────────────────────────────────────────
-    st.markdown(
-        '<div class="ri-sec">NEEDS REVIEW — A RULE FIRED, YOUR CALL</div>',
-        unsafe_allow_html=True,
-    )
-    _render_needs_review(holdings, reports_dir)
+    if review is None:
+        st.info(
+            "Building this week's review…"
+            if st.session_state.get(_HOME_BRIEF_PROCESSING_KEY)
+            else "No weekly review yet — click ↻ Run brief above to build this "
+            "week's Act on, Look into and Ideas."
+        )
+    else:
+        _render_review_header(summary, review)
+        _render_act_on(ctx, review)
+        _render_look_into(review, reports_dir)
+        _render_ideas(review, summary)
+        _render_show_all(review)
 
-    _render_doing_well(holdings, reports_dir)
-
-    if any(h.get("verdict") in _NEEDS_REVIEW for h in holdings) or any(
-        h.get("verdict") in ("HOLD", "ADD_OK") for h in holdings
-    ):
-        st.markdown(render_verdict_rubric_block(), unsafe_allow_html=True)
-
-    # ── Credibility panel: what we know / don't know / still testing ─────────
-    # Placed at the end of the tab — reference material for after the user has
-    # seen their book, not a wall to scroll past before it.
+    # Credibility panel: reference material after the review.
     st.markdown(_home_evidence_record_html(), unsafe_allow_html=True)
 
-    # ── Footer: brief as download, not an inline dump ────────────────────────────
     md = load_weekly_brief(path.replace("brief_summary.json", "weekly_brief.md"))
     if md:
         st.download_button(

@@ -221,216 +221,6 @@ def test_weekly_brief_no_forbidden_words() -> None:
         assert w not in src, f"forbidden word {w!r} in weekly_brief.py"
 
 
-def test_home_render_new_layout(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    import json
-    from unittest.mock import MagicMock, patch  # noqa: PLC0415
-
-    import streamlit as st  # noqa: PLC0415
-
-    from adapters.visualization.tabs import weekly_brief as wb
-    from application.evidence_card import EvidenceCard
-
-    p = tmp_path / "brief_summary.json"
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-06-14",
-                "regime": "RISK_ON",
-                "abstained": False,
-                "holdings": [
-                    {
-                        "ticker": "YUMC",
-                        "verdict": "TRIM",
-                        "unrealized_pct": 22.7,
-                        "trend_state": "broken",
-                        "why": "pulled back below trend",
-                    }
-                ],
-                "macro": {
-                    "systematic_share": 0.628,
-                    "net_beta_by_factor": {"SPY": 1.42},
-                },
-            }
-        )
-    )
-    # render must not raise; capture markdown
-    # S5: stub _fetch_card (network) and st.progress (bare-mode CI).
-    # _render_one_holding_fragment is wrapped with st.fragment which, in bare mode,
-    # routes calls through an internal path that bypasses a patched st.markdown.
-    # We therefore redirect the fragment attribute to the inner function so tests
-    # can still capture st.markdown output without changing production behaviour.
-    captured = []
-    progress_mock = MagicMock()
-    with (
-        patch.object(
-            st, "markdown", side_effect=lambda c, **k: captured.append(str(c))
-        ),
-        patch.object(st, "download_button"),
-        patch.object(st, "caption"),
-        patch.object(st, "expander"),
-        patch.object(st, "divider"),
-        # _handle_onboarding now uses 2-column layout (_render_book_actions)
-        patch.object(
-            st,
-            "container",
-            return_value=MagicMock(
-                __enter__=MagicMock(return_value=MagicMock()),
-                __exit__=MagicMock(return_value=False),
-            ),
-        ),
-        patch.object(
-            st,
-            "popover",
-            return_value=MagicMock(
-                __enter__=MagicMock(return_value=MagicMock()),
-                __exit__=MagicMock(return_value=False),
-            ),
-        ),
-        patch.object(st, "caption"),
-        patch.object(st, "progress", return_value=progress_mock),
-        patch.object(wb, "fetch_card", return_value=EvidenceCard("YUMC", (), ())),
-        patch.object(wb, "select_case_summarizer", return_value=MagicMock()),
-        patch.object(wb, "_render_one_holding_fragment", wb._render_one_holding),
-        # _launch_case_fetcher's background worker also calls personal_case_news,
-        # which hits live yfinance if unmocked (fetch_card alone isn't enough).
-        patch.object(wb, "personal_case_news", return_value=[]),
-        # FIX B: stub network fetches so _render_one_holding doesn't hit yfinance
-        patch(
-            "adapters.visualization.price_cache.fetch_prices",
-            return_value={"YUMC": {"price": 44.63, "change_pct": 0.5}},
-        ),
-        patch(
-            "adapters.visualization.price_cache.fetch_price_history",
-            return_value={
-                "closes": [float(100 + i) for i in range(200)],
-                "atr": None,
-                "ma200": None,
-            },
-        ),
-    ):
-        wb.render(
-            path=str(p),
-            adherence_path=str(tmp_path / "a.jsonl"),
-            reports_dir=str(tmp_path),
-        )
-    html = "\n".join(captured)
-    assert "Net beta" in html and html.count("1.42") >= 1
-    assert "ri-ledger" not in html  # ledger DELETED
-    assert "VERDICT DISTRIBUTION" not in html  # distribution DELETED
-    assert "YUMC" in html  # needs-review row present
-
-
-def test_needs_review_rows_render_collapsed(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    holdings = [
-        {
-            "ticker": "YUMC",
-            "verdict": "TRIM",
-            "unrealized_pct": 22.7,
-            "trend_state": "broken",
-            "why": "Winner pulled back below trend.",
-        }
-    ]
-    html = wb._render_needs_review_html(holdings)
-    assert "YUMC" in html and "TRIM" in html and "+22.7%" in html
-    assert "dc-row" in html and "dc-sq" in html  # uses the S3 component
-
-
-def test_home_honesty_line_points_to_trust() -> None:
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_honesty_line_html()
-    assert "Trust" in html and (
-        "coin flip" in html.lower() or "falsified" in html.lower()
-    )
-    for w in ("buy", "sell", "predict"):
-        assert w not in html.lower()
-
-
-def test_book_health_bar_flags_above_60() -> None:
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_health_html(systematic_share=0.628)
-    assert "63%" in html and "macro-leaning" in html.lower()
-    assert "60%" in html  # the flag reference
-
-
-def test_book_health_label_not_duplicated() -> None:
-    """Regression: 'Systematic share' used to print twice back-to-back
-    ('...systematic shareSystematic share')."""
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_health_html(systematic_share=0.628)
-    assert html.lower().count("systematic share") == 1
-
-
-def test_book_strip_single_net_beta(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_strip_html(
-        need_review=4,
-        total=10,
-        vs_market=3.2,
-        net_beta=1.21,
-        regime="RISK_ON",
-        screen_cleared=304,
-        screen_universe=512,
-    )
-    # exactly one "Net beta" label, value 1.21, and it's NOT the systematic share %
-    assert html.count(">Net beta<") + html.lower().count("net beta") >= 1
-    assert "1.21" in html and "ELEVATED" in html  # classify_net_beta band
-    assert "+3.2%" in html and "RISK_ON" in html and "304" in html
-    assert "63%" not in html  # systematic share does NOT appear in the beta tile
-
-
-def test_book_strip_tile_labels_are_not_duplicated(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    """Regression: each tile used to combine tooltip(term) with an evidence
-    chip that renders the same term again, printing e.g. 'Need review Need
-    review' / 'vs Market (1y) vs Market (1y)'."""
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_strip_html(
-        need_review=4,
-        total=10,
-        vs_market=3.2,
-        net_beta=1.21,
-        regime="RISK_ON",
-        screen_cleared=304,
-        screen_universe=512,
-    )
-    assert html.lower().count("need review") == 1
-    assert html.lower().count("vs market (1y)") == 1
-    assert html.lower().count("net beta") == 1
-
-
-def test_book_strip_chips_have_no_inline_adr_or_badge() -> None:
-    """Home's book-strip tiles must not print raw ADR-0XX / verdict badges
-    inline — that jargon moves into the chip's hover tooltip only."""
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_strip_html(
-        need_review=4,
-        total=10,
-        vs_market=3.2,
-        net_beta=1.21,
-        regime="RISK_ON",
-        screen_cleared=304,
-        screen_universe=512,
-    )
-    assert "ri-vbadge" not in html
-    assert "ri-chip-adr" not in html
-    assert "ADR-" not in html.split('class="ri-chip-tip"')[0]
-
-
-def test_book_health_chip_has_no_inline_adr_or_badge() -> None:
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_health_html(systematic_share=0.628)
-    assert "ri-vbadge" not in html
-    assert "ri-chip-adr" not in html
-
-
 def test_evidence_record_row_chips_have_no_inline_adr_or_badge() -> None:
     from adapters.visualization.tabs import weekly_brief as wb
     from domain.evidence_registry import get_evidence
@@ -442,232 +232,12 @@ def test_evidence_record_row_chips_have_no_inline_adr_or_badge() -> None:
     assert "ri-chip-adr" not in html
 
 
-def test_screen_tile_content_has_candidates_no_abstained_emh() -> None:
-    """With cleared=70 / scanned=512, screen tile must NOT contain ABSTAINED or =EMH,
-    and MUST contain '70' (the real cleared count)."""
-    from adapters.visualization.tabs.weekly_brief import _screen_tile_content
-
-    screen = {
-        "universe_size": 512,
-        "candidates": [{"ticker": "AAPL"}] * 70,
-        "diagnostics": {
-            "scanned": 512,
-            "had_history": 400,
-            "above_trend": 200,
-            "cleared": 70,
-        },
-    }
-    number, stamp, tone, sub = _screen_tile_content(screen)
-
-    # The number must include '70' and '512' in context, not 'ABSTAINED'/'=EMH'
-    assert "70" in number, f"Expected cleared count '70' in tile number, got {number!r}"
-    assert (
-        "abstained" not in number.lower()
-    ), f"'ABSTAINED' must not appear in screen tile number: {number!r}"
-    assert (
-        stamp is None or "emh" not in str(stamp).lower()
-    ), f"'=EMH' must not be the stamp on the screen tile: {stamp!r}"
-
-
-def test_screen_tile_content_earned_abstention_no_emh() -> None:
-    """EARNED_ABSTENTION verdict: shows scanned/0 cleared, no EMH/ABSTAINED stamp."""
-    from adapters.visualization.tabs.weekly_brief import _screen_tile_content
-
-    screen = {
-        "universe_size": 512,
-        "candidates": [],
-        "diagnostics": {
-            "scanned": 512,
-            "had_history": 400,
-            "above_trend": 200,
-            "cleared": 0,
-        },
-    }
-    number, stamp, tone, sub = _screen_tile_content(screen)
-
-    assert stamp is None, f"No stamp expected for EARNED_ABSTENTION, got {stamp!r}"
-    assert (
-        "emh" not in number.lower()
-    ), f"'=EMH' must not appear in screen tile number: {number!r}"
-    assert (
-        "abstained" not in number.lower()
-    ), f"'ABSTAINED' must not appear in screen tile number: {number!r}"
-
-
-def test_screen_tile_content_under_powered_no_emh() -> None:
-    """UNDER_POWERED verdict: shows neutral message, no EMH stamp."""
-    from adapters.visualization.tabs.weekly_brief import _screen_tile_content
-
-    screen = {
-        "universe_size": 512,
-        "candidates": [],
-        "diagnostics": {
-            "scanned": 512,
-            "had_history": 10,  # < 0.5 * 512 → UNDER_POWERED
-            "above_trend": 5,
-            "cleared": 0,
-        },
-    }
-    number, stamp, tone, sub = _screen_tile_content(screen)
-
-    assert stamp is None, f"No stamp expected for UNDER_POWERED, got {stamp!r}"
-    assert (
-        "emh" not in number.lower()
-    ), f"'=EMH' must not appear on under-powered screen tile: {number!r}"
-    assert (
-        "under-powered" in number.lower()
-    ), f"Expected 'under-powered' in number for UNDER_POWERED verdict, got {number!r}"
-
-
-def test_rendered_home_triage_strip_present(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Rendering Home with a diagnostics-bearing screen must produce a 'Need review'
-    triage element in the captured markdown calls."""
-    p = tmp_path / "brief_summary.json"
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-06-13",
-                "regime": "RISK_ON",
-                "abstained": True,
-                "holdings": [
-                    {
-                        "ticker": "ARKK",
-                        "verdict": "REDUCE",
-                        "unrealized_pct": -12.0,
-                        "trend_state": "broken",
-                        "why": "broken trend",
-                    }
-                ],
-                "macro": {"systematic_share": 0.63},
-            }
-        )
-    )
-    # Write a screen file with diagnostics so the tile is exercised
-    screen_file = tmp_path / "screen_20260613.json"
-    screen_file.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-06-13",
-                "universe_size": 512,
-                "candidates": [],
-                "abstained": True,
-                "diagnostics": {
-                    "scanned": 512,
-                    "had_history": 400,
-                    "above_trend": 200,
-                    "cleared": 0,
-                },
-            }
-        )
-    )
-
-    collected_html: list[str] = []
-
-    import streamlit as st  # noqa: PLC0415
-
-    original_markdown = st.markdown
-
-    def capture_markdown(content: object, **kwargs: object) -> None:  # type: ignore[no-untyped-def]
-        if isinstance(content, str):
-            collected_html.append(content)
-        original_markdown(content, **kwargs)  # type: ignore[arg-type]
-
-    from adapters.visualization.tabs import weekly_brief
-
-    # This fixture's holding has verdict REDUCE (in _NEEDS_REVIEW), so an
-    # unmocked render() spawns a real background daemon thread hitting live
-    # yfinance for "ARKK" — this test only cares about the triage strip HTML.
-    monkeypatch.setattr(weekly_brief, "_launch_case_fetcher", lambda *a, **k: None)
-
-    with patch.object(st, "markdown", side_effect=capture_markdown):
-        weekly_brief.render(
-            path=str(p),
-            adherence_path=str(tmp_path / "adherence_log.jsonl"),
-            reports_dir=str(tmp_path),
-        )
-
-    all_html = "\n".join(collected_html).lower()
-    assert (
-        "need review" in all_html
-    ), "Triage strip must render a 'Need review' element in the Home tab"
-
-
-def test_rendered_home_screen_tile_no_false_abstained_emh(
-    tmp_path,  # type: ignore[no-untyped-def]
-) -> None:
-    """Home book strip must NOT contain '=EMH' or false ABSTAINED phrasing.
-    The screen tile shows len(candidates) from the screen JSON, not diagnostics.
-    (Diagnostics-based tile tests are on _screen_tile_content directly.)"""
-    p = tmp_path / "brief_summary.json"
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-06-13",
-                "regime": "RISK_ON",
-                "abstained": False,
-                "holdings": [],
-                "macro": {"systematic_share": 0.5},
-            }
-        )
-    )
-    screen_file = tmp_path / "screen_20260613.json"
-    screen_file.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-06-13",
-                "universe_size": 512,
-                "candidates": [{"ticker": "AAPL"}],
-                "abstained": False,
-                "diagnostics": {
-                    "scanned": 512,
-                    "had_history": 400,
-                    "above_trend": 200,
-                    "cleared": 70,
-                },
-            }
-        )
-    )
-
-    collected_html: list[str] = []
-
-    import streamlit as st  # noqa: PLC0415
-
-    original_markdown = st.markdown
-
-    def capture_markdown(content: object, **kwargs: object) -> None:  # type: ignore[no-untyped-def]
-        if isinstance(content, str):
-            collected_html.append(content)
-        original_markdown(content, **kwargs)  # type: ignore[arg-type]
-
-    from adapters.visualization.tabs import weekly_brief
-
-    with patch.object(st, "markdown", side_effect=capture_markdown):
-        weekly_brief.render(
-            path=str(p),
-            adherence_path=str(tmp_path / "adherence_log.jsonl"),
-            reports_dir=str(tmp_path),
-        )
-
-    all_html = "\n".join(collected_html)
-
-    # Book strip Screen tile shows len(candidates)=1, no ABSTAINED/=EMH
-    import re  # noqa: PLC0415
-
-    matches = re.findall(
-        r"512[^<]{0,40}abstained|abstained[^<]{0,40}512", all_html, re.IGNORECASE
-    )
-    assert (
-        not matches
-    ), f"False '512...ABSTAINED' claim found in rendered Home: {matches}"
-    assert "=emh" not in all_html.lower(), "=EMH must not appear in rendered Home"
-
-
 def test_rendered_home_honesty_line_references_falsified(
     tmp_path,  # type: ignore[no-untyped-def]
 ) -> None:
-    """The Home honesty line (replacing the removed VALIDATION FINDINGS tiles)
-    must reference 'FALSIFIED' so the key finding remains visible.
-    Full tiles now live on Trust tab."""
+    """Home must still surface 'FALSIFIED' (now via the evidence-record
+    panel's 'Killed in testing' row; the honesty line was removed with the
+    weekly review). Full tiles live on the Trust tab."""
     p = tmp_path / "brief_summary.json"
     p.write_text(
         json.dumps(
@@ -702,7 +272,7 @@ def test_rendered_home_honesty_line_references_falsified(
 
     all_html = "\n".join(collected_html)
 
-    # Honesty line on Home must still reference FALSIFIED (not via the tile — via the line)
+    # Home must still reference FALSIFIED (via the evidence-record panel)
     assert (
         "falsified" in all_html.lower()
     ), "Home honesty line must reference FALSIFIED — full tiles are on Trust tab"
@@ -711,20 +281,6 @@ def test_rendered_home_honesty_line_references_falsified(
         "VERDICT DISTRIBUTION" not in all_html
     ), "Verdict dist block must be deleted from Home"
     assert "ri-ledger" not in all_html, "Evidence ledger must be deleted from Home"
-
-
-def test_home_cards_loader_returns_one_per_needs_review(monkeypatch: object) -> None:  # type: ignore[no-untyped-def]
-    from adapters.visualization.tabs import weekly_brief as wb
-    from application.evidence_card import EvidenceCard
-
-    holds = [
-        {"ticker": "YUMC", "verdict": "TRIM", "unrealized_pct": 1.0, "why": "x"},
-        {"ticker": "AAPL", "verdict": "HOLD", "unrealized_pct": 2.0, "why": "y"},
-    ]
-    # stub the cached fetch to avoid network
-    monkeypatch.setattr(wb, "fetch_card", lambda t: EvidenceCard(t, (), ()))  # type: ignore[attr-defined]
-    cards = wb._needs_review_cards(holds)  # type: ignore[attr-defined]
-    assert [t for t, _ in cards] == ["YUMC"]  # only the TRIM row
 
 
 # ---------------------------------------------------------------------------
@@ -738,10 +294,21 @@ def test_home_cards_loader_returns_one_per_needs_review(monkeypatch: object) -> 
 # ---------------------------------------------------------------------------
 
 
+def _sample_ctx():  # type: ignore[no-untyped-def]
+    from adapters.visualization.book_context import UIBookContext
+
+    return UIBookContext(
+        book=[],
+        is_sample=True,
+        brief_path="data/sample/brief_summary.json",
+        reports_dir="data/sample",
+    )
+
+
 def test_home_shows_door_when_no_book(monkeypatch: object) -> None:  # type: ignore[no-untyped-def]
     from adapters.visualization.tabs import weekly_brief as wb
 
-    html = wb._render_onboarding_html()  # type: ignore[attr-defined]
+    html = wb._render_onboarding_html(_sample_ctx())
     assert "Sample book" in html
 
 
@@ -749,95 +316,48 @@ def test_home_door_always_present_even_with_book() -> None:
     """Banner renders the same regardless of book state — always visible."""
     from adapters.visualization.tabs import weekly_brief as wb
 
-    html = wb._render_onboarding_html()  # type: ignore[attr-defined]
+    html = wb._render_onboarding_html(_sample_ctx())
     assert "Sample book" in html, "Banner must always be present"
 
 
-def test_home_render_shows_door_and_book_vitals_together(tmp_path: object) -> None:  # type: ignore[no-untyped-def]
-    """FIX A: when brief_summary.json exists, render() must show BOTH the
-    landing door AND the Front-Desk vitals ('YOUR BOOK') in the same render.
-    """
-    import json
+def test_home_render_shows_door_and_review_header_together(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """FIX A, updated for the weekly review: with a brief and its review on
+    disk, render() shows BOTH the book banner AND the review header."""
+    from pathlib import Path
     from unittest.mock import MagicMock, patch
 
     import streamlit as st
 
     from adapters.visualization.tabs import weekly_brief as wb
-    from application.evidence_card import EvidenceCard
 
-    p = tmp_path / "brief_summary.json"  # type: ignore[operator]
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-06-14",
-                "regime": "RISK_ON",
-                "abstained": False,
-                "holdings": [
-                    {
-                        "ticker": "YUMC",
-                        "verdict": "TRIM",
-                        "unrealized_pct": 22.7,
-                        "trend_state": "broken",
-                        "why": "pulled back below trend",
-                    }
-                ],
-                "macro": {
-                    "systematic_share": 0.628,
-                    "net_beta_by_factor": {"SPY": 1.42},
-                },
-            }
-        )
+    p = tmp_path / "brief_summary.json"
+    p.write_text(Path("data/sample/brief_summary.json").read_text())
+    (tmp_path / "weekly_review.json").write_text(
+        Path("data/sample/weekly_review.json").read_text()
+    )
+    ctx_mock = MagicMock(
+        __enter__=MagicMock(return_value=MagicMock()),
+        __exit__=MagicMock(return_value=False),
     )
     captured: list[str] = []
-    progress_mock = MagicMock()
     with (
         patch.object(
             st, "markdown", side_effect=lambda c, **k: captured.append(str(c))
         ),
         patch.object(st, "download_button"),
         patch.object(st, "caption"),
-        patch.object(st, "expander"),
-        patch.object(st, "divider"),
-        # _handle_onboarding now uses 2-column layout (_render_book_actions)
-        patch.object(
-            st,
-            "container",
-            return_value=MagicMock(
-                __enter__=MagicMock(return_value=MagicMock()),
-                __exit__=MagicMock(return_value=False),
-            ),
-        ),
-        patch.object(
-            st,
-            "popover",
-            return_value=MagicMock(
-                __enter__=MagicMock(return_value=MagicMock()),
-                __exit__=MagicMock(return_value=False),
-            ),
-        ),
-        patch.object(st, "caption"),
-        patch.object(st, "progress", return_value=progress_mock),
-        patch.object(wb, "fetch_card", return_value=EvidenceCard("YUMC", (), ())),
-        patch.object(wb, "select_case_summarizer", return_value=MagicMock()),
-        patch.object(wb, "_render_one_holding_fragment", wb._render_one_holding),
-        # _launch_case_fetcher's background worker also calls personal_case_news,
-        # which hits live yfinance if unmocked (fetch_card alone isn't enough).
-        patch.object(wb, "personal_case_news", return_value=[]),
-        patch(
-            "adapters.visualization.price_cache.fetch_price_history",
-            return_value=None,
-        ),
+        patch.object(st, "expander", return_value=ctx_mock),
+        patch.object(st, "container", return_value=ctx_mock),
+        patch.object(st, "dataframe"),
+        patch.object(st, "progress"),
+        patch.object(wb, "_launch_case_fetcher", lambda *a, **k: None),
+        patch.object(wb, "_compute_vs_market_1y", lambda h: None),
     ):
-        wb.render(
-            path=str(p),
-            adherence_path=str(tmp_path / "a.jsonl"),  # type: ignore[operator]
-            reports_dir=str(tmp_path),  # type: ignore[arg-type]
-        )
+        wb.render(path=str(p), reports_dir=str(tmp_path))
     html = "\n".join(captured)
-    assert (
-        "Sample book" in html
-    ), "Sample-book banner must be present even when a brief exists"
-    assert "YOUR BOOK" in html, "Book vitals strip must also be present"
+    assert "Sample book" in html, "Book banner must be present with a review"
+    assert "Week of 2026-12-13" in html, "Review header must also be present"
+    assert "YOUR BOOK" not in html  # the 4-vital strip is gone
 
 
 # ---------------------------------------------------------------------------
@@ -847,9 +367,7 @@ def test_home_render_shows_door_and_book_vitals_together(tmp_path: object) -> No
 
 def test_implied_cost_known_values() -> None:
     """implied_cost(price=44.63, unrealized_pct=22.7) → ~36.37 (±0.01)."""
-    from adapters.visualization.tabs.weekly_brief import (
-        implied_cost,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import implied_cost
 
     result = implied_cost(44.63, 22.7)
     assert result is not None
@@ -858,9 +376,7 @@ def test_implied_cost_known_values() -> None:
 
 def test_implied_cost_zero_unrealized() -> None:
     """When unrealized_pct == 0, cost == price."""
-    from adapters.visualization.tabs.weekly_brief import (
-        implied_cost,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import implied_cost
 
     result = implied_cost(100.0, 0.0)
     assert result is not None
@@ -869,18 +385,14 @@ def test_implied_cost_zero_unrealized() -> None:
 
 def test_implied_cost_none_when_price_none() -> None:
     """When price is None, implied_cost returns None (honest gap)."""
-    from adapters.visualization.tabs.weekly_brief import (
-        implied_cost,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import implied_cost
 
     assert implied_cost(None, 22.7) is None  # type: ignore[arg-type]
 
 
 def test_implied_cost_none_when_unrealized_none() -> None:
     """When unrealized_pct is None, implied_cost returns None (honest gap)."""
-    from adapters.visualization.tabs.weekly_brief import (
-        implied_cost,  # type: ignore[attr-defined]
-    )
+    from adapters.visualization.card_fetch import implied_cost
 
     assert implied_cost(100.0, None) is None  # type: ignore[arg-type]
 
@@ -931,156 +443,6 @@ def test_window_returns_empty_closes() -> None:
 
     result = window_returns([])
     assert result == ()
-
-
-def test_home_expanded_card_has_real_price(tmp_path: object) -> None:  # type: ignore[no-untyped-def]
-    """FIX B: when fetch_prices returns a real price, the expanded card HTML
-    must contain that price value (e.g. '295.0'), not '—'.
-    """
-    import json
-    from unittest.mock import MagicMock, patch
-
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-    from application.evidence_card import EvidenceCard
-
-    p = tmp_path / "brief_summary.json"  # type: ignore[operator]
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-06-14",
-                "regime": "RISK_ON",
-                "abstained": False,
-                "holdings": [
-                    {
-                        "ticker": "YUMC",
-                        "verdict": "TRIM",
-                        "unrealized_pct": 22.7,
-                        "trend_state": "broken",
-                        "why": "pulled back below trend",
-                    }
-                ],
-                "macro": {"systematic_share": 0.50, "net_beta_by_factor": {"SPY": 1.0}},
-            }
-        )
-    )
-    captured: list[str] = []
-    progress_mock = MagicMock()
-
-    # 200 fake closes so all 4 windows are available
-    fake_closes = [float(100 + i * 0.1) for i in range(200)]
-    fake_history = {"closes": fake_closes, "atr": 1.5, "ma200": 110.0, "vs_spy": None}
-    fake_prices = {"YUMC": {"price": 44.63, "change_pct": 0.5}}
-
-    # Pre-populate book so _handle_onboarding skips auto-load (which would clear the cache).
-    st.session_state["book"] = []
-    # Pre-populate case cache so _render_one_holding renders the full expanded card
-    # (case=None → data_gap placeholder, but price/returns still wired from fetched data)
-    st.session_state[wb._HOME_CASES_KEY] = {"YUMC": None}
-    st.session_state[wb._HOME_FETCH_STARTED_KEY] = True
-    # The row is now a merged row + chevron toggle (render_toggle_row) instead
-    # of a separate st.expander — open it via its session_state key so the
-    # detail callback (which contains the price/returns HTML) actually runs.
-    st.session_state["nr_open_YUMC"] = True
-
-    with (
-        patch.object(
-            st, "markdown", side_effect=lambda c, **k: captured.append(str(c))
-        ),
-        patch.object(st, "download_button"),
-        patch.object(st, "caption"),
-        patch.object(st, "divider"),
-        # _handle_onboarding now uses 2-column layout (_render_book_actions)
-        patch.object(
-            st,
-            "container",
-            return_value=MagicMock(
-                __enter__=MagicMock(return_value=MagicMock()),
-                __exit__=MagicMock(return_value=False),
-            ),
-        ),
-        patch.object(
-            st,
-            "popover",
-            return_value=MagicMock(
-                __enter__=MagicMock(return_value=MagicMock()),
-                __exit__=MagicMock(return_value=False),
-            ),
-        ),
-        patch.object(st, "caption"),
-        patch.object(st, "progress", return_value=progress_mock),
-        patch.object(wb, "fetch_card", return_value=EvidenceCard("YUMC", (), ())),
-        patch.object(wb, "select_case_summarizer", return_value=MagicMock()),
-        patch.object(wb, "_render_one_holding_fragment", wb._render_one_holding),
-        patch(
-            "adapters.visualization.price_cache.fetch_prices", return_value=fake_prices
-        ),
-        patch(
-            "adapters.visualization.price_cache.fetch_price_history",
-            return_value=fake_history,
-        ),
-    ):
-        wb.render(
-            path=str(p),
-            adherence_path=str(tmp_path / "a.jsonl"),  # type: ignore[operator]
-            reports_dir=str(tmp_path),  # type: ignore[arg-type]
-        )
-
-    html = "\n".join(captured)
-    # The expanded card must contain the real price "44.63" (not just "—")
-    assert (
-        "44.63" in html
-    ), f"Expected real price 44.63 in expanded card HTML, got: {html[:500]}"
-
-
-def test_one_holding_data_gap_case_shows_honest_no_evidence_not_pending() -> None:
-    """A completed fetch that found no evidence (data_gap=True) must render the
-    same honest 'no evidence found' message as a failed fetch (case=None) —
-    never the misleading 'loads when you open this card' pending copy, since
-    by the time this branch runs the fetch has already been attempted."""
-    from unittest.mock import MagicMock, patch
-
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-    from application.evidence_card import EvidenceCard
-    from domain.case_models import CaseResult
-
-    holding = {
-        "ticker": "YUMC",
-        "verdict": "TRIM",
-        "unrealized_pct": 22.7,
-        "why": "pulled back below trend",
-    }
-
-    # The row is now a merged row + chevron toggle (render_toggle_row) instead
-    # of a separate st.expander — open it via its session_state key so the
-    # detail callback (which contains the "no evidence" HTML) actually runs.
-    st.session_state.clear()
-    st.session_state["nr_open_YUMC"] = True
-
-    captured: list[str] = []
-    with (
-        patch.object(
-            st, "markdown", side_effect=lambda c, **k: captured.append(str(c))
-        ),
-        patch.object(st, "caption"),
-        patch.object(wb, "fetch_card", return_value=EvidenceCard("YUMC", (), ())),
-        patch(
-            "adapters.visualization.price_cache.fetch_prices",
-            return_value={"YUMC": {"price": 44.63, "change_pct": 0.5}},
-        ),
-        patch(
-            "adapters.visualization.price_cache.fetch_price_history",
-            return_value={"closes": [], "atr": None, "ma200": None},
-        ),
-    ):
-        wb._render_one_holding("YUMC", holding, MagicMock(), CaseResult((), (), True))
-
-    html = "\n".join(captured)
-    assert "loads when you open this card" not in html.lower()
-    assert "No cited evidence found" in html
 
 
 def test_fetch_card_analyst_key_mapping_lights_analysts_square() -> None:
@@ -1229,48 +591,6 @@ def _fake_entry(key: str, label: str, verdict):  # type: ignore[no-untyped-def]
         adr="ADR-099",
         caveat=f"caveat for {label}",
     )
-
-
-def test_book_strip_tiles_carry_evidence_chips() -> None:
-    """Each of the 4 book-strip tiles must render an inline evidence chip; the
-    verdict + ADR from the registry surface inside the hover tooltip only
-    (Home chips are compact — see test_book_strip_chips_have_no_inline_adr_or_badge)."""
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_strip_html(
-        need_review=4,
-        total=10,
-        vs_market=3.2,
-        net_beta=1.21,
-        regime="RISK_ON",
-        screen_cleared=304,
-        screen_universe=512,
-    )
-    # The shared chip component is present on the strip...
-    assert "ri-chip" in html
-    # ...and the strip carries one chip per tile (need_review / vs_market /
-    # net_beta / screen_cleared) — at least 4 chip spans.
-    assert html.count('class="ri-chip"') >= 4
-    # Verdict words from the registry ride along inside the hover tooltip
-    # (e.g. descriptive + research-only) — not as an always-visible badge.
-    assert "DESCRIPTIVE" in html and "RESEARCH_ONLY" in html
-    assert "ri-vbadge" not in html
-    # Registry meaning text rides along for the screen tile.
-    assert "pre-registered gate" in html.lower() or "ADR-049" in html
-
-
-def test_book_health_tile_carries_systematic_share_chip() -> None:
-    """The systematic-share book-health tile must carry its registry chip."""
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    html = wb._render_book_health_html(systematic_share=0.628)
-    assert "ri-chip" in html
-    # systematic_share is RESEARCH_ONLY in the registry — verdict word rides
-    # along inside the hover tooltip only, no always-visible badge on Home.
-    assert "RESEARCH_ONLY" in html
-    assert "ri-vbadge" not in html
-    # Existing behaviour preserved.
-    assert "63%" in html and "60%" in html
 
 
 def test_evidence_record_row_renders_entry_chips() -> None:
@@ -2144,9 +1464,6 @@ def test_launch_case_fetcher_paces_yfinance_calls(monkeypatch) -> None:  # type:
     from adapters.visualization.tabs import weekly_brief as wb
 
     monkeypatch.setattr(wb, "fetch_card", lambda ticker: object())
-    monkeypatch.setattr(
-        wb, "get_case_on_expand", lambda *a, **k: object()
-    )  # noqa: ARG005
     monkeypatch.setattr(wb, "personal_case_news", lambda ticker: [])
     monkeypatch.setattr(
         wb, "personal_case_extra_facts", lambda ticker, *, verdict, why: ()
@@ -2173,49 +1490,7 @@ def test_launch_case_fetcher_paces_yfinance_calls(monkeypatch) -> None:  # type:
     assert all(s > 0 for s in sleep_calls)
 
 
-def test_needs_review_fetch_starts_without_button_click(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Fetch must start as soon as needs-review holdings render — zero clicks."""
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    monkeypatch.setattr(st, "session_state", {}, raising=False)
-    monkeypatch.setattr(wb, "select_case_summarizer", lambda: object())
-    monkeypatch.setattr(st, "progress", lambda *a, **k: None)  # noqa: ARG005
-    monkeypatch.setattr(st, "markdown", lambda *a, **k: None)  # noqa: ARG005
-    monkeypatch.setattr(
-        wb, "_render_one_holding_fragment", lambda *a, **k: None
-    )  # noqa: ARG005
-
-    launch_calls: list[object] = []
-    monkeypatch.setattr(
-        wb,
-        "_launch_case_fetcher",
-        lambda cards, summarizer, cases, reports_dir: launch_calls.append(cards),
-    )
-
-    button_calls: list[object] = []
-    monkeypatch.setattr(
-        st,
-        "button",
-        lambda *a, **k: (button_calls.append((a, k)), False)[1],  # noqa: ARG005
-    )
-
-    wb._render_needs_review(_needs_review_holdings(), "data/reports/sample")
-
-    assert len(launch_calls) == 1
-    assert [t for t, _h in launch_calls[0]] == ["AAA", "BBB"]
-    # No Fetch/Refresh button rendered — the only buttons are the
-    # All/Reduce/Trim/Review filter chips added in Task 4.
-    fetch_or_refresh = [
-        c
-        for c in button_calls
-        if "fetch" in str(c).lower() or "refresh" in str(c).lower()
-    ]
-    assert fetch_or_refresh == []
-
-
-def test_needs_review_progress_bar_reflects_done_total(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_case_fetch_progress_bar_reflects_done_total(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Progress bar must show done/total while the fetch is in flight."""
     import streamlit as st
 
@@ -2233,7 +1508,7 @@ def test_needs_review_progress_bar_reflects_done_total(monkeypatch) -> None:  # 
         st, "progress", lambda frac, **k: progress_calls.append((frac, k))
     )
 
-    wb._render_needs_review_status(cards)
+    wb._render_case_fetch_status(cards)
 
     assert len(progress_calls) == 1
     frac, kwargs = progress_calls[0]
@@ -2241,7 +1516,7 @@ def test_needs_review_progress_bar_reflects_done_total(monkeypatch) -> None:  # 
     assert "1 / 2" in kwargs.get("text", "")
 
 
-def test_needs_review_completion_reruns_exactly_once_then_shows_success(  # type: ignore[no-untyped-def]
+def test_case_fetch_completion_reruns_exactly_once_then_shows_success(  # type: ignore[no-untyped-def]
     monkeypatch,
 ) -> None:
     """On completion, exactly one full rerun fires (guarded by a one-shot
@@ -2265,303 +1540,14 @@ def test_needs_review_completion_reruns_exactly_once_then_shows_success(  # type
     monkeypatch.setattr(st, "progress", lambda *a, **k: None)  # noqa: ARG005
 
     # First call after completion: fires the one-shot rerun, no success yet.
-    wb._render_needs_review_status(cards)
+    wb._render_case_fetch_status(cards)
     assert len(rerun_calls) == 1
     assert success_calls == []
 
     # Second call (post-rerun): already landed — shows success, no second rerun.
-    wb._render_needs_review_status(cards)
+    wb._render_case_fetch_status(cards)
     assert len(rerun_calls) == 1
     assert success_calls == ["Evidence ready for 2 holdings."]
-
-
-def test_needs_review_never_renders_fetch_or_refresh_button(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """No Fetch/Refresh button in any state — before, during, or after fetch."""
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    monkeypatch.setattr(st, "session_state", {}, raising=False)
-    monkeypatch.setattr(wb, "select_case_summarizer", lambda: object())
-    monkeypatch.setattr(
-        wb, "_launch_case_fetcher", lambda *a, **k: None
-    )  # noqa: ARG005
-    monkeypatch.setattr(st, "progress", lambda *a, **k: None)  # noqa: ARG005
-    monkeypatch.setattr(st, "success", lambda *a, **k: None)  # noqa: ARG005
-    monkeypatch.setattr(st, "rerun", lambda: None)
-    monkeypatch.setattr(st, "markdown", lambda *a, **k: None)  # noqa: ARG005
-    monkeypatch.setattr(
-        wb, "_render_one_holding_fragment", lambda *a, **k: None
-    )  # noqa: ARG005
-
-    button_calls: list[object] = []
-    monkeypatch.setattr(
-        st,
-        "button",
-        lambda *a, **k: (button_calls.append((a, k)), False)[1],  # noqa: ARG005
-    )
-
-    holdings = _needs_review_holdings()
-    wb._render_needs_review(holdings, "data/reports/sample")  # not started
-    st.session_state[wb._HOME_CASES_KEY] = {"AAA": object()}  # in flight
-    wb._render_needs_review(holdings, "data/reports/sample")
-    st.session_state[wb._HOME_CASES_KEY] = {"AAA": object(), "BBB": object()}  # done
-    wb._render_needs_review(holdings, "data/reports/sample")
-
-    # No Fetch/Refresh button rendered in any state — the only buttons are the
-    # All/Reduce/Trim/Review filter chips added in Task 4.
-    fetch_or_refresh = [
-        c
-        for c in button_calls
-        if "fetch" in str(c).lower() or "refresh" in str(c).lower()
-    ]
-    assert fetch_or_refresh == []
-
-
-def _fake_evidence_card(ticker: str):  # type: ignore[no-untyped-def]
-    from application.evidence_card import EvidenceCard
-    from domain.evidence_rag import RagColor, RagSignal
-
-    return EvidenceCard(
-        ticker=ticker,
-        signals=(RagSignal("Technicals", RagColor.GREEN, "ok"),),
-        sparkline=(),
-    )
-
-
-def test_needs_review_row_has_no_separate_expander_label(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """The old 'TICKER — VERDICT (expand for full evidence)' st.expander label
-    must be gone — the row itself is now the only click target, so
-    st.expander must never be called for the Needs Review row."""
-    from unittest.mock import patch
-
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    st.session_state.clear()
-    monkeypatch.setattr(wb, "fetch_card", lambda ticker: _fake_evidence_card(ticker))
-    monkeypatch.setattr(
-        wb, "fetch_price_history", lambda ticker: {"closes": []}, raising=False
-    )
-
-    h = {"ticker": "AAPL", "verdict": "TRIM", "unrealized_pct": 18.4, "why": "test"}
-    with patch.object(st, "expander") as mock_expander:
-        wb._render_one_holding("AAPL", h, summarizer=object(), cached_case=None)
-
-    mock_expander.assert_not_called()
-
-
-def test_needs_review_row_expands_in_place_when_toggled(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Setting the row's session_state toggle True must render its evidence
-    detail on the same pass, without a second click."""
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    st.session_state.clear()
-    st.session_state["nr_open_AAPL"] = True
-    monkeypatch.setattr(wb, "fetch_card", lambda ticker: _fake_evidence_card(ticker))
-    monkeypatch.setattr(
-        wb, "fetch_price_history", lambda ticker: {"closes": []}, raising=False
-    )
-
-    seen: list[str] = []
-    orig_markdown = st.markdown
-
-    def _capture(body, *a, **k):  # type: ignore[no-untyped-def]
-        if isinstance(body, str):
-            seen.append(body)
-        return orig_markdown(body, *a, **k)
-
-    monkeypatch.setattr(st, "markdown", _capture)
-    h = {"ticker": "AAPL", "verdict": "TRIM", "unrealized_pct": 18.4, "why": "test"}
-    wb._render_one_holding("AAPL", h, summarizer=object(), cached_case=None)
-
-    assert any("dc-case" in s or "Evidence detail" in s for s in seen)
-
-
-def test_needs_review_row_closed_by_default_hides_detail(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """With no nr_open_<TICKER> toggle set in session_state, the row must
-    render collapsed — the expanded evidence detail must NOT appear on the
-    first render. Negative-case counterpart to
-    test_needs_review_row_expands_in_place_when_toggled."""
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    st.session_state.clear()
-    monkeypatch.setattr(wb, "fetch_card", lambda ticker: _fake_evidence_card(ticker))
-    monkeypatch.setattr(
-        wb, "fetch_price_history", lambda ticker: {"closes": []}, raising=False
-    )
-
-    seen: list[str] = []
-    orig_markdown = st.markdown
-
-    def _capture(body, *a, **k):  # type: ignore[no-untyped-def]
-        if isinstance(body, str):
-            seen.append(body)
-        return orig_markdown(body, *a, **k)
-
-    monkeypatch.setattr(st, "markdown", _capture)
-    h = {"ticker": "AAPL", "verdict": "TRIM", "unrealized_pct": 18.4, "why": "test"}
-    wb._render_one_holding("AAPL", h, summarizer=object(), cached_case=None)
-
-    assert not any("dc-case" in s or "Evidence detail" in s for s in seen)
-
-
-def test_rubric_block_rendered_once_for_whole_needs_review_section(
-    monkeypatch, tmp_path
-) -> None:  # type: ignore[no-untyped-def]
-    """The rubric ('How Verdicts Are Decided') must appear exactly once on the
-    page, not once per flagged holding."""
-    import json
-
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    st.session_state.clear()
-    monkeypatch.setattr(wb, "_launch_case_fetcher", lambda *a, **k: None)
-    p = tmp_path / "brief_summary.json"
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-07-19",
-                "regime": "neutral",
-                "holdings": [
-                    {
-                        "ticker": "AAA",
-                        "verdict": "TRIM",
-                        "unrealized_pct": 1.0,
-                        "why": "x",
-                    },
-                    {
-                        "ticker": "BBB",
-                        "verdict": "REDUCE",
-                        "unrealized_pct": -1.0,
-                        "why": "y",
-                    },
-                ],
-            }
-        )
-    )
-    seen: list[str] = []
-    orig_markdown = st.markdown
-
-    def _capture(body, *a, **k):  # type: ignore[no-untyped-def]
-        if isinstance(body, str):
-            seen.append(body)
-        return orig_markdown(body, *a, **k)
-
-    monkeypatch.setattr(st, "markdown", _capture)
-    wb.render(path=str(p))
-
-    occurrences = sum(s.count("How Verdicts Are Decided") for s in seen)
-    assert occurrences == 1
-
-
-def test_filter_chips_render_all_reduce_trim_review_counts(
-    monkeypatch, tmp_path
-) -> None:  # type: ignore[no-untyped-def]
-    import json
-
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    st.session_state.clear()
-    monkeypatch.setattr(wb, "_launch_case_fetcher", lambda *a, **k: None)
-    p = tmp_path / "brief_summary.json"
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-07-19",
-                "regime": "neutral",
-                "holdings": [
-                    {
-                        "ticker": "AAA",
-                        "verdict": "TRIM",
-                        "unrealized_pct": 1.0,
-                        "why": "x",
-                    },
-                    {
-                        "ticker": "BBB",
-                        "verdict": "TRIM",
-                        "unrealized_pct": 1.0,
-                        "why": "x",
-                    },
-                    {
-                        "ticker": "CCC",
-                        "verdict": "REDUCE",
-                        "unrealized_pct": -1.0,
-                        "why": "y",
-                    },
-                ],
-            }
-        )
-    )
-    button_calls: list[tuple[object, object]] = []
-    monkeypatch.setattr(
-        st,
-        "button",
-        lambda *a, **k: (button_calls.append((a, k)), False)[1],  # noqa: ARG005
-    )
-    wb.render(path=str(p))
-    labels = [a[0] if a else k.get("label") for a, k in button_calls]
-    assert "All (3)" in labels
-    assert "Reduce (1)" in labels
-    assert "Trim (2)" in labels
-    assert "Review (0)" in labels
-
-
-def test_doing_well_list_shows_hold_and_add_ok_as_toggle_rows(
-    monkeypatch, tmp_path
-) -> None:  # type: ignore[no-untyped-def]
-    import json
-
-    import streamlit as st
-
-    from adapters.visualization.tabs import weekly_brief as wb
-
-    st.session_state.clear()
-    monkeypatch.setattr(wb, "_launch_case_fetcher", lambda *a, **k: None)
-    p = tmp_path / "brief_summary.json"
-    p.write_text(
-        json.dumps(
-            {
-                "as_of": "2026-07-19",
-                "regime": "neutral",
-                "holdings": [
-                    {
-                        "ticker": "TSLA",
-                        "verdict": "HOLD",
-                        "unrealized_pct": 104.0,
-                        "why": "steady",
-                    },
-                    {
-                        "ticker": "AAPL",
-                        "verdict": "ADD_OK",
-                        "unrealized_pct": 75.0,
-                        "why": "strong",
-                    },
-                ],
-            }
-        )
-    )
-    seen: list[str] = []
-    orig_markdown = st.markdown
-    monkeypatch.setattr(
-        st,
-        "markdown",
-        lambda body, *a, **k: (seen.append(body) if isinstance(body, str) else None)
-        or orig_markdown(body, *a, **k),
-    )
-    wb.render(path=str(p))
-    joined = "\n".join(seen)
-    assert "TSLA" in joined
-    assert "AAPL" in joined
 
 
 def test_poll_dashboard_rebuild_clears_via_done_marker_even_if_session_state_stuck(
@@ -2596,3 +1582,641 @@ def test_poll_dashboard_rebuild_clears_via_done_marker_even_if_session_state_stu
     assert reran, "expected st.rerun() once the .done marker is found"
     assert st.session_state[wb._HOME_BRIEF_PROCESSING_KEY] is False
     assert not (tmp_path / "rebuild_progress.json.done").exists()
+
+
+# ---------------------------------------------------------------------------
+# Task 7 (P2b-1): the rebuild also writes weekly_review.json, and Home shows
+# the new brief as soon as the rebuild's .done marker lands.
+# ---------------------------------------------------------------------------
+
+
+class _SyncThread:
+    def __init__(self, target, daemon=True) -> None:  # type: ignore[no-untyped-def]
+        self._target = target
+
+    def start(self) -> None:
+        self._target()
+
+
+def test_worker_builds_review_before_done_marker(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    progress = tmp_path / "rebuild_progress.json"
+    marker = tmp_path / "rebuild_progress.json.done"
+    events: list[tuple[str, object]] = []
+
+    def fake_brief(**k):  # type: ignore[no-untyped-def]
+        events.append(("brief", marker.exists()))
+
+    def fake_review(holdings_csv, brief_summary, out_path):  # type: ignore[no-untyped-def]
+        events.append(("review", marker.exists()))
+        events.append(("review_args", (holdings_csv, brief_summary, out_path)))
+
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", fake_brief)
+    monkeypatch.setattr(wb, "rebuild_weekly_review", fake_review)
+
+    wb._start_dashboard_rebuild_background(
+        holdings_csv="data/sample/sample_book.csv",
+        out_path=str(tmp_path / "weekly_brief.md"),
+        progress_path=str(progress),
+    )
+
+    assert [e[0] for e in events] == ["brief", "review", "review_args"]
+    assert events[0][1] is False and events[1][1] is False  # marker not yet
+    assert events[2][1] == (
+        "data/sample/sample_book.csv",
+        str(tmp_path / "brief_summary.json"),
+        str(tmp_path / "weekly_review.json"),
+    )
+    assert marker.exists()
+
+
+def test_worker_skips_review_when_brief_fails_but_still_marks_done(
+    tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+
+    def boom(**k):  # type: ignore[no-untyped-def]
+        raise RuntimeError("cli failed")
+
+    reviewed: list[object] = []
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", boom)
+    monkeypatch.setattr(wb, "rebuild_weekly_review", lambda *a: reviewed.append(a))
+    progress = tmp_path / "rebuild_progress.json"
+
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+
+    assert reviewed == []
+    assert st.session_state["home_brief_rebuild_error"] is True
+    assert (tmp_path / "rebuild_progress.json.done").exists()
+
+
+def test_worker_review_failure_does_not_flag_brief_failed(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", lambda **k: None)
+
+    def boom(*a):  # type: ignore[no-untyped-def]
+        raise RuntimeError("review cli failed")
+
+    monkeypatch.setattr(wb, "rebuild_weekly_review", boom)
+    progress = tmp_path / "rebuild_progress.json"
+
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+
+    assert "home_brief_rebuild_error" not in st.session_state
+    assert st.session_state["home_review_rebuild_error"] is True
+    assert (tmp_path / "rebuild_progress.json.done").exists()
+
+
+def test_context_review_path_sample_and_session(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization import book_context as bc
+    from application.holdings_reader import Holding
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    assert bc.SAMPLE_REVIEW_PATH == "data/sample/weekly_review.json"
+    assert bc.resolve_ui_book_context().review_path == bc.SAMPLE_REVIEW_PATH
+
+    # Run brief while viewing the sample: session-scoped refresh, still sample.
+    monkeypatch.setattr(
+        st,
+        "session_state",
+        {bc.SESSION_SAMPLE_REFRESH_REVIEW_KEY: "/tmp/refresh/weekly_review.json"},
+        raising=False,
+    )
+    ctx = bc.resolve_ui_book_context()
+    assert ctx.is_sample is True
+    assert ctx.review_path == "/tmp/refresh/weekly_review.json"
+
+    # Uploaded book: the session review path set by _trigger_brief_run wins.
+    monkeypatch.setattr(
+        st,
+        "session_state",
+        {
+            bc.SESSION_BOOK_KEY: [Holding("COST", 5.0, 900.0, "TFSA")],
+            bc.SESSION_IS_SAMPLE_KEY: False,
+            bc.SESSION_BRIEF_PATH_KEY: "/tmp/up/brief_summary.json",
+            bc.SESSION_REVIEW_PATH_KEY: "/tmp/run/weekly_review.json",
+        },
+        raising=False,
+    )
+    assert bc.SESSION_REVIEW_PATH_KEY == "session_review_path"
+    assert bc.resolve_ui_book_context().review_path == "/tmp/run/weekly_review.json"
+
+    # Uploaded book before any Run click: the review sits next to its brief —
+    # never the sample book's review.
+    del st.session_state[bc.SESSION_REVIEW_PATH_KEY]
+    assert bc.resolve_ui_book_context().review_path == "/tmp/up/weekly_review.json"
+
+
+def test_trigger_brief_run_sets_review_path_next_to_brief(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    for is_sample, key in (
+        (True, bc.SESSION_SAMPLE_REFRESH_REVIEW_KEY),
+        (False, bc.SESSION_REVIEW_PATH_KEY),
+    ):
+        monkeypatch.setattr(st, "session_state", {}, raising=False)
+        monkeypatch.setattr(wb, "_start_dashboard_rebuild_background", lambda **k: None)
+        ctx = bc.UIBookContext(
+            book=[], is_sample=is_sample, brief_path="x", reports_dir="y"
+        )
+        wb._trigger_brief_run(ctx)
+        brief_key = (
+            bc.SESSION_SAMPLE_REFRESH_BRIEF_KEY
+            if is_sample
+            else bc.SESSION_BRIEF_PATH_KEY
+        )
+        brief = st.session_state[brief_key]
+        assert st.session_state[key] == brief.replace(
+            "brief_summary.json", "weekly_review.json"
+        )
+
+
+def _home_app() -> None:
+    """AppTest script: Home with network-touching pieces stubbed out."""
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
+    wb._compute_vs_market_1y = lambda h: None  # type: ignore[assignment]
+    wb._handle_onboarding = lambda: None  # type: ignore[assignment]
+    wb.render()
+
+
+def test_home_shows_new_brief_after_marker_without_tab_switch(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Regression (site audit): Run brief finished and wrote brief_summary.json,
+    yet Home kept saying 'no brief yet' until a tab switch.
+
+    State mirrors the moment after the Run click: the session brief path
+    points at a not-yet-written file and the rebuild is processing. Then the
+    worker writes the brief + .done marker, and the poll fragment reruns the
+    app (AppTest cannot advance fragment timers, but a full run executes the
+    poll fragment, which sees the marker and calls st.rerun())."""
+    from streamlit.testing.v1 import AppTest
+
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    brief = tmp_path / "brief_summary.json"
+    progress = tmp_path / "rebuild_progress.json"
+    marker = tmp_path / "rebuild_progress.json.done"
+
+    at = AppTest.from_function(_home_app, default_timeout=30)
+    at.session_state["book"] = []
+    at.session_state["is_sample_book"] = True
+    at.session_state[bc.SESSION_SAMPLE_REFRESH_BRIEF_KEY] = str(brief)
+    at.session_state[wb._HOME_BRIEF_PROCESSING_KEY] = True
+    at.session_state[wb._HOME_BRIEF_PROGRESS_PATH_KEY] = str(progress)
+    at.run()
+    assert not at.exception
+    assert [c.value for c in at.caption] == ["Weekly brief — no brief yet"]
+
+    import datetime as _dt
+
+    today = _dt.date.today().isoformat()
+    brief.write_text(
+        json.dumps(
+            {"as_of": today, "regime": "neutral", "vs_market_1y": 0.0, "holdings": []}
+        )
+    )
+    marker.write_text("1")
+
+    at.run()  # poll fragment sees the marker -> st.rerun() -> full app rerun
+    assert not at.exception
+    assert not marker.exists(), "poll fragment should have consumed the marker"
+    assert "Weekly brief — 0 days old" in [c.value for c in at.caption]
+
+
+# ---------------------------------------------------------------------------
+# Task 9 (P2b-1): Home is the weekly review — Act on, Look into, Ideas.
+# ---------------------------------------------------------------------------
+
+
+def _read_text(p: str) -> str:
+    from pathlib import Path
+
+    return Path(p).read_text()
+
+
+def _review_home_app() -> None:
+    """AppTest script: Home on the committed sample, network pieces stubbed."""
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
+    wb._compute_vs_market_1y = lambda h: None  # type: ignore[assignment]
+    wb._handle_onboarding = lambda: None  # type: ignore[assignment]
+    wb.render()
+
+
+def _run_review_home(**state: object):  # type: ignore[no-untyped-def]
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_function(_review_home_app, default_timeout=60)
+    for k, v in state.items():
+        at.session_state[k] = v
+    at.run()
+    assert not at.exception, at.exception
+    return at
+
+
+def _all_text(at) -> list[str]:  # type: ignore[no-untyped-def]
+    out: list[str] = []
+    for kind in ("markdown", "caption", "info", "warning", "error", "success"):
+        out.extend(str(e.value) for e in getattr(at, kind))
+    out.extend(str(e.label) for e in at.expander)
+    return out
+
+
+def test_home_review_sections_in_order_with_five_look_into_cards() -> None:
+    at = _run_review_home()
+    md = [str(m.value) for m in at.markdown]
+
+    def idx(label: str) -> int:
+        return next(i for i, v in enumerate(md) if "ri-sec" in v and label in v)
+
+    assert idx("ACT ON") < idx("LOOK INTO") < idx("IDEAS")
+    cards = [v for v in md if 'data-card="look-into"' in v]
+    assert len(cards) == 5
+    case_expanders = [
+        e for e in at.expander if e.label == "The case — Google AI, from cited sources"
+    ]
+    assert len(case_expanders) == 5
+    assert any(e.label == "Show all 10 holdings" for e in at.expander)
+    assert len(at.dataframe) == 1
+    for text in _all_text(at):
+        assert "NEEDS REVIEW" not in text
+        assert "cleared of 0" not in text
+        assert "How Verdicts Are Decided" not in text
+        assert "A research instrument that knows when not to call it" not in text
+
+
+def test_home_review_ideas_caption_names_the_brief_screen() -> None:
+    """Final review M3: the ideas come from the brief summary's candidates,
+    so the caption names that screen (its as_of), not a merged screen file."""
+    at = _run_review_home()
+    caps = [str(c.value) for c in at.caption]
+    assert (
+        "Ideas from the weekly brief's screen, run 2026-07-19 "
+        "(label RESEARCH_ONLY)" in caps
+    )
+    assert not any(c.startswith("Screen from ") for c in caps)
+
+
+def test_ideas_caption_without_brief_date() -> None:
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    assert wb._ideas_caption({}) == "Ideas from the weekly brief's screen"
+
+
+def test_home_sample_act_on_is_preview_never_ledger() -> None:
+    at = _run_review_home()
+    caps = [str(c.value) for c in at.caption]
+    assert "Sample book — illustration, nothing logged" in caps
+
+
+def test_home_without_review_shows_run_brief_cta(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from adapters.visualization import book_context as bc
+
+    brief = tmp_path / "brief_summary.json"
+    brief.write_text(_read_text("data/sample/brief_summary.json"))
+    at = _run_review_home(
+        **{
+            bc.SESSION_SAMPLE_REFRESH_BRIEF_KEY: str(brief),
+            bc.SESSION_SAMPLE_REFRESH_REVIEW_KEY: str(tmp_path / "weekly_review.json"),
+        }
+    )
+    md = [str(m.value) for m in at.markdown]
+    assert not any("ri-sec" in v and "LOOK INTO" in v for v in md)
+    assert any("Run brief" in str(i.value) for i in at.info)
+
+
+def test_home_warns_when_review_rebuild_failed(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    progress = tmp_path / "rebuild_progress.json"
+    (tmp_path / "rebuild_progress.json.review_failed").write_text("1")
+    at = _run_review_home(**{wb._HOME_BRIEF_PROGRESS_PATH_KEY: str(progress)})
+    warnings = [str(w.value) for w in at.warning]
+    assert "The weekly review couldn't be rebuilt — showing the last one." in warnings
+
+
+def test_worker_review_failure_writes_marker(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", lambda **k: None)
+
+    def boom(*a):  # type: ignore[no-untyped-def]
+        raise RuntimeError("review cli failed")
+
+    monkeypatch.setattr(wb, "rebuild_weekly_review", boom)
+    progress = tmp_path / "rebuild_progress.json"
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+    assert (tmp_path / "rebuild_progress.json.review_failed").exists()
+
+
+def test_worker_review_success_writes_no_failure_marker(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", lambda **k: None)
+    monkeypatch.setattr(wb, "rebuild_weekly_review", lambda *a: None)
+    progress = tmp_path / "rebuild_progress.json"
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+    assert not (tmp_path / "rebuild_progress.json.review_failed").exists()
+
+
+def test_look_into_case_fetch_limited_to_five_tickers(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import json as _json
+    from pathlib import Path
+
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+    from application.weekly_review_use_case import review_from_dict
+
+    review = review_from_dict(
+        _json.loads(Path("data/sample/weekly_review.json").read_text())
+    )
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb, "select_case_summarizer", lambda: object())
+    launched: list[list[str]] = []
+    monkeypatch.setattr(
+        wb,
+        "_launch_case_fetcher",
+        lambda cards, s, c, r: launched.append([t for t, _ in cards]),
+    )
+    wb._start_look_into_case_fetch(review, "data/sample")
+    assert launched == [list(review.look_into)]
+    wb._start_look_into_case_fetch(review, "data/sample")  # once per session
+    assert len(launched) == 1
+
+
+def test_load_weekly_review_sample_and_failures(tmp_path, caplog) -> None:  # type: ignore[no-untyped-def]
+    import logging
+
+    from adapters.visualization.data_loader import load_weekly_review
+
+    review = load_weekly_review("data/sample/weekly_review.json")
+    assert review is not None and len(review.look_into) == 5
+    assert load_weekly_review(str(tmp_path / "missing.json")) is None
+    bad = tmp_path / "weekly_review.json"
+    bad.write_text("{not json")
+    with caplog.at_level(logging.WARNING):
+        assert load_weekly_review(str(bad)) is None
+    assert "weekly review" in caplog.text.lower()
+
+
+def test_load_weekly_review_cache_sees_rewritten_file(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import os
+    from pathlib import Path
+
+    from adapters.visualization.data_loader import load_weekly_review
+
+    p = tmp_path / "weekly_review.json"
+    assert load_weekly_review(str(p)) is None  # not written yet
+    p.write_text(Path("data/sample/weekly_review.json").read_text())
+    st_ = os.stat(p)
+    os.utime(p, ns=(st_.st_atime_ns, st_.st_mtime_ns + 1_000_000))
+    assert load_weekly_review(str(p)) is not None
+
+
+# --- Task 9 fix round 1 ------------------------------------------------------
+
+
+def _act_on_texts(at) -> list[str]:  # type: ignore[no-untyped-def]
+    """Markdown values between the ACT ON and LOOK INTO section headings."""
+    md = [str(m.value) for m in at.markdown]
+    start = next(i for i, v in enumerate(md) if "ri-sec" in v and "ACT ON" in v)
+    end = next(i for i, v in enumerate(md) if "ri-sec" in v and "LOOK INTO" in v)
+    return md[start:end]
+
+
+def test_sample_act_on_has_no_review_flags() -> None:
+    at = _run_review_home()
+    texts = _act_on_texts(at)
+    assert texts, "ACT ON section expected"
+    assert not any(t.startswith("**Review ") for t in texts)
+    tokens = ("(TRIM)", "(REVIEW)", "(REDUCE)")
+    for t in texts:
+        for token in tokens:
+            assert token not in t, (token, t)
+    why = [e for e in at.expander if e.label == "Why"]
+    assert why, "Act on rows keep their Why expanders"
+    for e in why:
+        for kind in ("markdown", "caption"):
+            for child in getattr(e, kind):
+                for token in tokens:
+                    assert token not in str(child.value), (token, child.value)
+
+
+def test_sample_home_act_on_rows_match_act_on_count() -> None:
+    """R10a: My Portfolio's hero count equals the rows Home lists."""
+    import adapters.visualization.tabs.positions as positions
+    from adapters.visualization.data_loader import load_weekly_review
+
+    at = _run_review_home()
+    headlines = [t for t in _act_on_texts(at) if t.startswith("**")]
+    review = load_weekly_review("data/sample/weekly_review.json")
+    assert len(headlines) == positions._book_act_on_count(True, review)
+    glide = [h for h in headlines if h.startswith("**Glide ")]
+    assert glide and all(": " in h for h in glide)
+
+
+def test_sample_stale_brief_is_a_caption_not_an_error() -> None:
+    at = _run_review_home()
+    assert not any("days old" in str(e.value) for e in at.error)
+    assert "Sample data as of 2026-07-19" in [str(c.value) for c in at.caption]
+
+
+def test_uploaded_stale_brief_keeps_the_error(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from adapters.visualization import book_context as bc
+    from application.holdings_reader import Holding
+
+    brief = tmp_path / "brief_summary.json"
+    brief.write_text(_read_text("data/sample/brief_summary.json"))
+    (tmp_path / "weekly_review.json").write_text(
+        _read_text("data/sample/weekly_review.json")
+    )
+    at = _run_review_home(
+        **{
+            bc.SESSION_BOOK_KEY: [Holding("AAPL", 10.0, 1800.0, "TFSA")],
+            bc.SESSION_IS_SAMPLE_KEY: False,
+            bc.SESSION_BRIEF_PATH_KEY: str(brief),
+        }
+    )
+    assert any("days old" in str(e.value) for e in at.error)
+    assert not any("Sample data as of" in str(c.value) for c in at.caption)
+
+
+def test_header_tiles_note_older_brief_date() -> None:
+    at = _run_review_home()
+    header = next(str(m.value) for m in at.markdown if "Week of" in str(m.value))
+    assert "(brief as of 2026-07-19)" in header
+
+
+def test_building_review_shown_while_rebuild_runs(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    brief = tmp_path / "brief_summary.json"
+    brief.write_text(_read_text("data/sample/brief_summary.json"))
+    at = _run_review_home(
+        **{
+            bc.SESSION_SAMPLE_REFRESH_BRIEF_KEY: str(brief),
+            bc.SESSION_SAMPLE_REFRESH_REVIEW_KEY: str(tmp_path / "weekly_review.json"),
+            wb._HOME_BRIEF_PROCESSING_KEY: True,
+            wb._HOME_BRIEF_PROGRESS_PATH_KEY: str(tmp_path / "rebuild_progress.json"),
+        }
+    )
+    infos = [str(i.value) for i in at.info]
+    assert any("Building this week's review…" in i for i in infos)
+    assert not any("click ↻ Run brief" in i for i in infos)
+
+
+def _seeded_cases_app() -> None:
+    """Home on the sample with the case fetch already landed: JPM's case is
+    None (fetch failed), V's is a data_gap result, the rest still pending."""
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+    from domain.case_models import CaseResult
+
+    wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
+    wb._compute_vs_market_1y = lambda h: None  # type: ignore[assignment]
+    wb._handle_onboarding = lambda: None  # type: ignore[assignment]
+    if wb._HOME_CASES_KEY not in st.session_state:
+        st.session_state[wb._HOME_CASES_KEY] = {
+            "JPM": None,
+            "V": CaseResult((), (), True),
+        }
+        st.session_state[wb._HOME_FETCH_STARTED_KEY] = True
+    wb.render()
+
+
+def test_look_into_case_stubs_are_honest_and_buttonless() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_function(_seeded_cases_app, default_timeout=60)
+    at.run()
+    assert not at.exception, at.exception
+    cases = [
+        e for e in at.expander if e.label == "The case — Google AI, from cited sources"
+    ]
+    bodies = [" ".join(str(m.value) for m in e.markdown) for e in cases]
+    assert "No cited evidence found" in bodies[0]  # JPM: fetch failed
+    assert "No cited evidence found" in bodies[1]  # V: data gap
+    for b in bodies:
+        assert "loads when you open this card" not in b.lower()
+    pending = [" ".join(str(c.value) for c in e.caption) for e in cases[2:]]
+    assert all("loading in the background" in p for p in pending)
+    labels = [str(b.label).lower() for b in at.button]
+    assert not any("fetch" in lb or "refresh" in lb for lb in labels)
+
+
+def test_second_upload_resets_review_path_to_its_own_tmp_dir(  # type: ignore[no-untyped-def]
+    monkeypatch,
+) -> None:
+    """Upload A -> Run (review path pinned to A's run dir) -> upload B: the
+    resolved context must point at B's review, never A's stale one."""
+    from pathlib import Path
+
+    import streamlit as st
+
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(st, "toast", lambda *a, **k: None)  # noqa: ARG005
+    monkeypatch.setattr(st, "rerun", lambda: None)
+    monkeypatch.setattr(
+        wb, "_start_dashboard_rebuild_background", lambda *a, **k: None
+    )  # noqa: ARG005
+
+    def upload(ticker: str) -> object:
+        class FakeUpload:
+            name = "portfolio.csv"
+
+            def getvalue(self) -> bytes:
+                return (
+                    b"symbol,quantity,book value (cad),exchange,account type\n"
+                    + f"{ticker},5,900,NASDAQ,TFSA\n".encode()
+                )
+
+        return FakeUpload()
+
+    wb._stage_csv_upload(upload("COST"))
+    ctx_a = bc.resolve_ui_book_context()
+    wb._trigger_brief_run(ctx_a)
+    run_review_a = st.session_state[bc.SESSION_REVIEW_PATH_KEY]
+
+    wb._stage_csv_upload(upload("AAPL"))
+    ctx_b = bc.resolve_ui_book_context()
+    upload_dir_b = st.session_state[wb._HOME_UPLOAD_TMP_DIR_KEY]
+
+    assert ctx_b.review_path != run_review_a
+    assert ctx_b.review_path == str(Path(upload_dir_b) / "weekly_review.json")
+
+
+def test_worker_review_timeout_writes_failed_and_done_markers(  # type: ignore[no-untyped-def]
+    tmp_path, monkeypatch
+) -> None:
+    """Final review M5: the real rebuild_weekly_review with a subprocess that
+    times out ends in the review_failed and .done markers."""
+    import subprocess
+
+    import streamlit as st
+
+    import adapters.visualization.holdings_syncer as hs
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", lambda **k: None)
+
+    seen: list[object] = []
+
+    def hang(cmd, check, timeout=None):  # type: ignore[no-untyped-def]
+        seen.append(timeout)
+        raise subprocess.TimeoutExpired(cmd, timeout or 0)
+
+    monkeypatch.setattr(hs.subprocess, "run", hang)
+    progress = tmp_path / "rebuild_progress.json"
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+    assert (tmp_path / "rebuild_progress.json.review_failed").exists()
+    assert (tmp_path / "rebuild_progress.json.done").exists()
+    assert seen == [600]

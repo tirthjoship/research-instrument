@@ -16,11 +16,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import streamlit as st
 
+from adapters.visualization import data_loader as _dl
 from adapters.visualization.book_context import (
     SESSION_REPORTS_DIR_KEY,
     SESSION_SAMPLE_REFRESH_REPORTS_KEY,
@@ -1611,6 +1613,64 @@ def build_screen_history_html(history: list[dict[str, object]]) -> str:
 # ---------------------------------------------------------------------------
 
 
+SYNCED_SCREENS_DIR = "data/reports"
+
+
+def pick_us_screen_dir(reports_dir: str, synced_dir: str | None = None) -> str:
+    """The dir holding the newest US screen: ``reports_dir`` unless the synced
+    dir (scripts/sync-screens.sh) has a strictly newer as_of."""
+    synced_dir = synced_dir or SYNCED_SCREENS_DIR
+    primary = _dl.load_latest_screened(reports_dir)
+    synced = _dl.load_latest_screened(synced_dir)
+    if synced is None:
+        return reports_dir
+    if primary is None or str(synced.get("as_of", "")) > str(primary.get("as_of", "")):
+        return synced_dir
+    return reports_dir
+
+
+@dataclass(frozen=True)
+class ScreenDirs:
+    """Where each Screener artifact is read from.
+
+    ``screen`` is the dir holding the newest US screen JSON (possibly the
+    synced data/reports). Every other artifact is read from ``screen`` only
+    when that dir actually holds it, else from the context dir:
+    scripts/sync-screens.sh copies dated screens only, so cited cases and
+    IC verdicts would otherwise silently vanish when the synced dir wins.
+    """
+
+    screen: str
+    cases: str
+    ic: str
+    history: str
+
+
+def _dir_with(pattern: str, preferred: str, fallback: str) -> str:
+    return preferred if any(Path(preferred).glob(pattern)) else fallback
+
+
+def resolve_screen_dirs(context_dir: str, synced_dir: str | None = None) -> ScreenDirs:
+    screen = pick_us_screen_dir(context_dir, synced_dir)
+    return ScreenDirs(
+        screen=screen,
+        cases=_dir_with("screen_cited_cases.json", screen, context_dir),
+        ic=_dir_with("screen_ic_*.json", screen, context_dir),
+        history=_dir_with("screen_20*.json", screen, context_dir),
+    )
+
+
+def build_screen_source_caption(as_of: str, source_dir: str, days: int | None) -> str:
+    """Where the screen came from, plus a sync hint once it is over 8 days old."""
+    text = f"Screen from {as_of} · {source_dir}"
+    if days is not None and days > 8:
+        text += (
+            " · Newer screens are committed to main by the daily bot — "
+            "run scripts/sync-screens.sh."
+        )
+    return text
+
+
 def render(reports_dir: str | None = None) -> None:
     """Main render entry point for the Research Candidates tab."""
     ctx = resolve_ui_book_context()
@@ -1626,9 +1686,13 @@ def render(reports_dir: str | None = None) -> None:
 
     if market == "india":
         reports_dir = "data/sample/in"
+        dirs = ScreenDirs(reports_dir, reports_dir, reports_dir, reports_dir)
         screen = load_latest_screened(reports_dir)
     else:
-        screen = load_combined_screen([reports_dir, "data/sample/ca"])
+        # Only the screen JSON follows the synced dir; cited cases, IC verdict
+        # and history fall back to the context dir when it lacks them.
+        dirs = resolve_screen_dirs(reports_dir)
+        screen = load_combined_screen([dirs.screen, "data/sample/ca"])
     if screen is None:
         st.warning(
             "No screen report found. Run "
@@ -1640,6 +1704,9 @@ def render(reports_dir: str | None = None) -> None:
     _using_screened = screen.get("_source") == "screened"
 
     days = staleness_days(screen.get("as_of", ""))
+    st.caption(
+        build_screen_source_caption(str(screen.get("as_of", "?")), dirs.screen, days)
+    )
     if days is not None and days > 8:
         st.error(f"Screen is {days} days old — re-run `screen-candidates`.")
     _render_run_screener_gate(ctx, days)
@@ -1678,12 +1745,12 @@ def render(reports_dir: str | None = None) -> None:
             new_view = "reason" if selected != "Rank only" else "rank"
             st.session_state["screener_view"] = new_view
         st.markdown(
-            build_header_html(screen, reports_dir=reports_dir, include_headline=False),
+            build_header_html(screen, reports_dir=dirs.ic, include_headline=False),
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            build_header_html(screen, reports_dir=reports_dir),
+            build_header_html(screen, reports_dir=dirs.ic),
             unsafe_allow_html=True,
         )
 
@@ -1699,7 +1766,7 @@ def render(reports_dir: str | None = None) -> None:
             "this can't be quietly re-run until it produces a nicer-looking result."
         )
         st.markdown(
-            build_screen_history_html(load_screen_history(reports_dir)),
+            build_screen_history_html(load_screen_history(dirs.history)),
             unsafe_allow_html=True,
         )
     if candidates:
@@ -1709,7 +1776,7 @@ def render(reports_dir: str | None = None) -> None:
         # Abstention / under-powered path
         with st.spinner("Loading screen result…"):
             st.markdown(
-                build_body_html(screen, view="reason", reports_dir=reports_dir),
+                build_body_html(screen, view="reason", reports_dir=dirs.cases),
                 unsafe_allow_html=True,
             )
         st.markdown(
@@ -1720,7 +1787,7 @@ def render(reports_dir: str | None = None) -> None:
         # Main body — spinner so the tab shows progress instead of blank while
         # the (large) card HTML renders.
         with st.spinner("Loading this week's research shortlist…"):
-            body_html = build_body_html(screen, view=new_view, reports_dir=reports_dir)
+            body_html = build_body_html(screen, view=new_view, reports_dir=dirs.cases)
             st.markdown(body_html, unsafe_allow_html=True)
 
     # Zone ② — Check your own list
@@ -1738,7 +1805,7 @@ def render(reports_dir: str | None = None) -> None:
     # own progress bar), not the whole page.
     @st.fragment
     def _zone2_fragment() -> None:
-        _render_history_and_upload(reports_dir)
+        _render_history_and_upload(dirs.screen)
 
     _zone2_fragment()
 

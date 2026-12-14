@@ -5,7 +5,7 @@ from adapters.visualization.components.glossary import GLOSSARY
 def test_portfolio_terms_present():
     for term in (
         "Concentration (top 5)",
-        "Needs review",
+        "Act on",
         "Treemap colour",
         "Beta",
         "Dividend yield",
