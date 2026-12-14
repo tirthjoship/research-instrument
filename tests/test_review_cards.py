@@ -231,3 +231,61 @@ def test_header_notes_brief_date_when_it_differs() -> None:
         "2026-12-13", "NEUTRAL", 3.2, 0.63, 5.2, 1.16, 0, brief_as_of="2026-12-13"
     )
     assert "brief as of" not in same
+
+
+# --- graphics (owner feedback 2026-12-14: cards read as walls of text) -------
+
+_PATH = {
+    "trend_closes": tuple(100.0 + i for i in range(30)),
+    "trend_sma": tuple(110.0 for _ in range(30)),
+}
+
+
+def test_card_draws_trend_chart_with_labelled_200_day_line() -> None:
+    html = rc.look_into_card_html(_facts(**_PATH), _CLUSTER, _CLUSTER.members)
+    assert 'data-chart="trend"' in html and "<svg" in html
+    assert "200-day" in _text(html)
+    assert "<title>" in html  # hover tooltip
+
+
+def test_card_without_trend_path_has_no_chart_but_keeps_text() -> None:
+    html = rc.look_into_card_html(_facts(), _CLUSTER, _CLUSTER.members)
+    assert 'data-chart="trend"' not in html
+    assert "Above the 200-day line" in _text(html)
+
+
+def test_driver_bar_segments_sum_to_full_width_with_legend() -> None:
+    html = rc.look_into_card_html(_facts(), _CLUSTER, _CLUSTER.members)
+    assert 'data-chart="drivers"' in html
+    widths = [
+        float(w) for w in re.findall(r'data-seg="[a-z]+" style="flex:([\d.]+)', html)
+    ]
+    assert len(widths) == 5 and abs(sum(widths) - 100.0) < 0.6
+    assert "Market 30%" in _text(html) and "Own 40%" in _text(html)
+
+
+def test_flow_chip_flags_only_when_an_adr070_rule_fires() -> None:
+    calm = rc.look_into_card_html(_facts(), _CLUSTER, _CLUSTER.members)
+    assert 'data-flag="fired"' not in calm
+    sold = _facts(flow=replace(_facts().flow, inst_top_holders_change_pct=-3.0))
+    hot = rc.look_into_card_html(sold, _CLUSTER, _CLUSTER.members)
+    assert hot.count('data-flag="fired"') == 1
+    assert "⚠" in hot  # icon + label, never colour alone
+
+
+def test_card_header_badges_gain_and_limit_status() -> None:
+    text = _text(rc.look_into_card_html(_facts(), _CLUSTER, _CLUSTER.members))
+    assert "▲ +25.0%" in text
+    assert "Hard limit" in text
+    down = _text(
+        rc.look_into_card_html(
+            _facts(unrealized_pct=-0.1, concentration="ok"), _CLUSTER, _CLUSTER.members
+        )
+    )
+    assert "▼ -10.0%" in down and "Within limits" in down
+
+
+def test_no_arrow_for_a_change_that_rounds_to_zero() -> None:
+    flat = _facts(flow=replace(_facts().flow, eps_revision_30d_pct=-0.04))
+    text = _text(rc.look_into_card_html(flat, _CLUSTER, _CLUSTER.members))
+    assert "EPS estimates 30d -0.0%" in text and "▼ EPS" not in text

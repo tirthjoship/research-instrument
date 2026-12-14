@@ -8,6 +8,7 @@ Data stays in memory only; nothing is written to disk on the host.
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -23,6 +24,7 @@ import streamlit as st
 from application.advise_use_case import load_explainers
 from application.advisor_ledger import open_advice, resolve_ledger_root, route_subject
 from application.runtime_guard import is_local_runtime
+from domain.advisor import SECTOR_HARD, SECTOR_SOFT, STOCK_HARD, STOCK_SOFT
 
 _KIND_ORDER = ("trim", "route", "glide", "stop_adding", "review")
 # Ruling R10: Act on shows only rule actions. Routes nest under their trims;
@@ -183,9 +185,16 @@ class ActOnRow:
     routes: tuple[str, ...]
     logged: bool
     kind: str
+    # Fractions of the book: the subject's weight and the ADR-069 limits that
+    # apply to it (stock 10/20%, sector 20/35%). None when the reason has no weight.
+    weight: float | None = None
+    soft: float | None = None
+    hard: float | None = None
+    scope: str = ""  # what the weight measures: the stock or its sector
 
 
 _WEIGHT = re.compile(r"(\d+(?:\.\d+)?)% of the book")
+_SUBJECT_WEIGHT = re.compile(r"^(.+?) is (\d+(?:\.\d+)?)% of the book")
 # Trend-verdict tokens the advisor embeds in reasons, e.g. "NVDA (REVIEW)" or
 # "(REVIEW/TRIM)". Only concentration acts, so Act on never shows them (R10a).
 _VERDICT_TOKEN = re.compile(
@@ -235,6 +244,60 @@ def _headline(item: dict[str, Any]) -> str:
     return f"{_KIND_LABELS.get(kind, kind)} {name}".strip()
 
 
+def _limits(
+    item: dict[str, Any],
+) -> tuple[float | None, float | None, float | None, str]:
+    """(weight, soft, hard) parsed from the reason; sector limits when the
+    reason's subject is the item's sector, else stock limits."""
+    m = _SUBJECT_WEIGHT.match(str(item.get("reason") or ""))
+    if m is None:
+        return None, None, None, ""
+    weight = round(float(m.group(2)) / 100, 4)
+    if item.get("sector") and m.group(1) == item.get("sector"):
+        return weight, SECTOR_SOFT, SECTOR_HARD, m.group(1)
+    return weight, STOCK_SOFT, STOCK_HARD, m.group(1)
+
+
+def _html_escape(text: str) -> str:
+    return html.escape(text)
+
+
+def limit_bar_html(row: ActOnRow) -> str:
+    """The subject's weight against its soft and hard limits, as one bar."""
+    if row.weight is None or row.soft is None or row.hard is None:
+        return ""
+    scale = max(row.weight, row.hard) * 1.15
+    w = row.weight / scale * 100
+    colour = (
+        "#dc3c3d"
+        if row.weight > row.hard
+        else "#fbb315" if row.weight >= row.soft else "#257de0"
+    )
+
+    def tick(limit: float, name: str) -> str:
+        left = limit / scale * 100
+        return (
+            f'<span style="position:absolute;left:{left:.1f}%;top:-3px;height:16px;'
+            f'border-left:2px solid #14181F"></span>'
+            f'<span style="position:absolute;left:{left:.1f}%;top:15px;'
+            f"transform:translateX(-50%);font-size:10px;color:#5b7178;"
+            f'white-space:nowrap">{name} {limit:.0%}</span>'
+        )
+
+    return (
+        f'<div data-chart="limit" title="{_html_escape(row.scope)} {row.weight:.1%} of book" '
+        f'style="position:relative;height:30px;max-width:420px;margin:2px 0 4px">'
+        f'<div style="position:absolute;top:0;left:0;right:0;height:10px;'
+        f'background:#eef3f4;border-radius:4px"></div>'
+        f'<div style="position:absolute;top:0;left:0;width:{w:.1f}%;height:10px;'
+        f'background:{colour};border-radius:4px"></div>'
+        f"{tick(row.soft, 'soft')}{tick(row.hard, 'hard')}"
+        f'<span style="position:absolute;right:0;top:15px;font-size:10px;'
+        f'color:#14181F;font-weight:600">{_html_escape(row.scope)} {row.weight:.1%} of book'
+        f"</span></div>"
+    )
+
+
 def act_on_rows(
     items: list[dict[str, Any]],
     voided: set[str],
@@ -263,6 +326,7 @@ def act_on_rows(
     out: list[ActOnRow] = []
     for r in body:
         info = ex.get(str(r.get("explainer") or ""), {})
+        lim = _limits(r)
         out.append(
             ActOnRow(
                 headline=_headline(r),
@@ -273,6 +337,10 @@ def act_on_rows(
                 routes=tuple(routes.get(str(r.get("key")), [])),
                 logged=logged,
                 kind=str(r["kind"]),
+                weight=lim[0],
+                soft=lim[1],
+                hard=lim[2],
+                scope=lim[3],
             )
         )
     return out
@@ -317,6 +385,9 @@ def render_act_on(rows: list[ActOnRow], mode: str) -> None:
         return
     for row in rows:
         st.markdown(f"**{row.headline}**")
+        bar = limit_bar_html(row)
+        if bar:
+            st.markdown(bar, unsafe_allow_html=True)
         for route in row.routes:
             st.markdown(f"&nbsp;&nbsp;&nbsp;&nbsp;{route}")
         with st.expander("Why"):
