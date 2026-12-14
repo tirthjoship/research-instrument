@@ -356,7 +356,10 @@ def test_home_render_shows_door_and_review_header_together(tmp_path) -> None:  #
         wb.render(path=str(p), reports_dir=str(tmp_path))
     html = "\n".join(captured)
     assert "Sample book" in html, "Book banner must be present with a review"
-    assert "Week of 2026-12-13" in html, "Review header must also be present"
+    sample_as_of = json.loads(Path("data/sample/weekly_review.json").read_text())[
+        "as_of"
+    ]
+    assert f"Week of {sample_as_of}" in html, "Review header must also be present"
     assert "YOUR BOOK" not in html  # the 4-vital strip is gone
 
 

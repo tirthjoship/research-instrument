@@ -309,3 +309,60 @@ def test_metrics_count_holdings_with_no_flow_facts() -> None:
     uc = WeeklyReviewUseCase(FakeDailyBars(_universe(HELD)), FakeFlowFacts(facts))
     m = _run(uc).metrics
     assert m["facts_unavailable"] == float(len(HELD) - 1)
+
+
+def test_holdings_carry_a_trend_path_for_the_card_chart() -> None:
+    r = _run(_uc(_universe(HELD)))
+    h = r.holdings[0]
+    assert len(h.trend_closes) == len(h.trend_sma) > 0
+    back = review_from_dict(json.loads(json.dumps(review_to_dict(r))))
+    assert back.holdings[0].trend_closes == h.trend_closes
+
+
+def test_old_review_json_without_trend_path_still_loads() -> None:
+    d = review_to_dict(_run(_uc(_universe(HELD))))
+    for h in d["holdings"]:
+        h.pop("trend_closes"), h.pop("trend_sma")
+    assert review_from_dict(d).holdings[0].trend_closes == ()
+
+
+def test_chart_gets_a_year_while_analytics_keep_their_400_day_window() -> None:
+    from application.weekly_review_use_case import BAR_WINDOW_DAYS, CHART_WINDOW_DAYS
+
+    def long_bars(seed: int) -> list[DailyBar]:
+        rng = random.Random(seed)
+        px, rows = 100.0, []
+        for d in _days(500):
+            px *= 1.0 + 0.0008 + rng.gauss(0, 0.01)
+            rows.append(DailyBar(d, px, 1_000_000.0 + rng.random() * 1000))
+        return rows
+
+    long = {t: long_bars(i) for i, t in enumerate(_universe(HELD))}  # 500 sessions
+    fake = FakeDailyBars(long)
+    r = WeeklyReviewUseCase(fake, FakeFlowFacts({})).run(
+        weights=WEIGHTS,
+        sectors=SECTORS,
+        positions={},
+        preview_advice=[],
+        screen_candidates=[],
+        regime="NEUTRAL",
+        as_of=_days(500)[-1],
+    )
+    _, start, end = fake.calls[0]
+    assert (end - start).days == CHART_WINDOW_DAYS > BAR_WINDOW_DAYS
+    assert len(r.holdings[0].trend_closes) == 52
+    # Same analytics as feeding only the last BAR_WINDOW_DAYS of bars.
+    cut = end - timedelta(days=BAR_WINDOW_DAYS)
+    short = {t: [b for b in rows if b.day >= cut] for t, rows in long.items()}
+    r2 = WeeklyReviewUseCase(FakeDailyBars(short), FakeFlowFacts({})).run(
+        weights=WEIGHTS,
+        sectors=SECTORS,
+        positions={},
+        preview_advice=[],
+        screen_candidates=[],
+        regime="NEUTRAL",
+        as_of=end,
+    )
+    assert r.clusters == r2.clusters
+    assert [h.split for h in r.holdings] == [h.split for h in r2.holdings]
+    assert [h.below_trend for h in r.holdings] == [h.below_trend for h in r2.holdings]

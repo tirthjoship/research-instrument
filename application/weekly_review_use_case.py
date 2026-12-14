@@ -27,7 +27,7 @@ from domain.money_flow import (
 from domain.ports import DailyBar, DailyBarsPort, FlowFactsPort
 from domain.stake import STAKE_RULES_VERSION, HoldingSignals, rank_look_into, stake
 from domain.ticker_currency import currency_of
-from domain.trend_rules import above_trend, sma
+from domain.trend_rules import above_trend, sma, trend_path
 from domain.variance_decomposition import (
     FACTOR_PROXIES,
     SECTOR_ETF,
@@ -35,7 +35,10 @@ from domain.variance_decomposition import (
     decompose,
 )
 
-BAR_WINDOW_DAYS = 400
+BAR_WINDOW_DAYS = 400  # analytics window (clusters, drivers, trend, flow)
+# Fetched for the card chart only: a year of weekly points needs 200 trading
+# days of SMA history in front of 252 more. Analytics still see BAR_WINDOW_DAYS.
+CHART_WINDOW_DAYS = 680
 TREND_WINDOW = 200
 LOOK_INTO_N = 5
 IDEAS_N = 5
@@ -60,6 +63,9 @@ class HoldingFacts:
     concentration: str  # trim | stop_adding | ok
     stake: float
     rank: int | None
+    # Weekly closes for the card's chart and their 200-day SMA (drawing only).
+    trend_closes: tuple[float, ...] = ()
+    trend_sma: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -153,7 +159,7 @@ class WeeklyReviewUseCase:
 
         t0 = self._clock()
         got = self._bars.daily_bars(
-            want, as_of - timedelta(days=BAR_WINDOW_DAYS), as_of
+            want, as_of - timedelta(days=CHART_WINDOW_DAYS), as_of
         )
         metrics["bars_s"] = self._clock() - t0
         metrics["bars_tickers"] = float(len(got))
@@ -197,6 +203,13 @@ class WeeklyReviewUseCase:
         held = sorted(weights)
         # Safety net: never use a bar dated after as_of.
         got = {t: [b for b in rows if b.day <= as_of] for t, rows in got.items()}
+        # The chart's longer history, then the analytics window everything else uses.
+        chart = {
+            t: [b.close for b in sorted(rows, key=lambda b: b.day)]
+            for t, rows in got.items()
+        }
+        start = as_of - timedelta(days=BAR_WINDOW_DAYS)
+        got = {t: [b for b in rows if b.day >= start] for t, rows in got.items()}
         got = {t: rows for t, rows in got.items() if rows}
         series = {
             t: [(b.day, b.close) for b in sorted(rows, key=lambda b: b.day)]
@@ -220,6 +233,10 @@ class WeeklyReviewUseCase:
             unreal: float | None = None
             if len(closes) >= TREND_WINDOW:
                 below = not above_trend(closes[-1], sma(closes, TREND_WINDOW))
+            path = tuple(
+                tuple(round(x, 4) for x in part)
+                for part in trend_path(chart.get(t, []), TREND_WINDOW)
+            )
             pos = positions.get(t)
             fx = _fx_to_cad(t, series)
             if closes and pos is not None and pos[1] > 0 and fx is not None:
@@ -257,6 +274,8 @@ class WeeklyReviewUseCase:
                     concentration=conc.get(t, "ok"),
                     stake=stake(sig),
                     rank=None,
+                    trend_closes=path[0],
+                    trend_sma=path[1],
                 )
             )
         top = rank_look_into(list(signals.values()), LOOK_INTO_N)
@@ -392,6 +411,8 @@ def review_to_dict(r: WeeklyReview) -> dict[str, Any]:
                 **{k: v for k, v in h.__dict__.items() if k not in ("split", "flow")},
                 "split": None if h.split is None else dict(h.split.__dict__),
                 "flow": _flow_to_dict(h.flow),
+                "trend_closes": list(h.trend_closes),
+                "trend_sma": list(h.trend_sma),
             }
             for h in r.holdings
         ],
@@ -411,6 +432,8 @@ def review_from_dict(d: dict[str, Any]) -> WeeklyReview:
                 **{k: v for k, v in h.items() if k not in ("split", "flow")},
                 "split": None if h["split"] is None else VarianceSplit(**h["split"]),
                 "flow": _flow_from_dict(h["flow"]),
+                "trend_closes": tuple(h.get("trend_closes", ())),
+                "trend_sma": tuple(h.get("trend_sma", ())),
             }
         )
         for h in d["holdings"]
