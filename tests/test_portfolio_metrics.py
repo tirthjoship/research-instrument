@@ -8,7 +8,7 @@ def test_hero_shows_value_pnl_review_concentration():
         pnl=31370.0,
         pnl_pct=11.1,
         spy_pct=7.1,
-        needs_review=5,
+        act_on=5,
         total_positions=60,
         top5=38.0,
     )
@@ -16,8 +16,9 @@ def test_hero_shows_value_pnl_review_concentration():
     assert "+$31,370" in html
     assert "+11.1%" in html
     assert "vs SPY +7.1%" in html
-    assert ">5<" in html  # needs review count
-    assert "of 60 positions" in html
+    assert "Act on" in html
+    assert ">5<" in html  # act-on count
+    assert "Needs review" not in html
     assert "38%" in html  # concentration
 
 
@@ -28,7 +29,7 @@ def test_hero_hides_spy_badge_when_gap():
         pnl=0.0,
         pnl_pct=0.0,
         spy_pct=None,
-        needs_review=0,
+        act_on=0,
         total_positions=1,
         top5=100.0,
     )
@@ -42,7 +43,7 @@ def test_negative_pnl_red():
         pnl=-100.0,
         pnl_pct=-10.0,
         spy_pct=2.0,
-        needs_review=0,
+        act_on=0,
         total_positions=1,
         top5=100.0,
     )
@@ -58,9 +59,9 @@ def test_hero_labels_are_not_duplicated():
         pnl=0.0,
         pnl_pct=0.0,
         spy_pct=None,
-        needs_review=3,
+        act_on=3,
         total_positions=10,
         top5=50.0,
     )
-    assert html.count("Needs review") == 1
+    assert html.count("Act on") == 1
     assert html.count("Concentration") == 1

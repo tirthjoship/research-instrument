@@ -15,12 +15,14 @@ from application.price_returns import load_price_series  # noqa: F401
 # 5. Import all command modules to register their @cli.command decorators.
 #    Order does not matter for registration; alphabetical for readability.
 from . import (  # noqa: F401
+    advisor_commands,
     backtest_commands,
     brief_commands,
     corroboration_commands,
     data_commands,
     ml_commands,
     portfolio_commands,
+    review_commands,
     scan_commands,
     screen_commands,
     track_record_commands,

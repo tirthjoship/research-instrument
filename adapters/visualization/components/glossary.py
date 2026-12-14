@@ -359,9 +359,9 @@ GLOSSARY: dict[str, str] = {
         "The combined weight of your five largest positions. Higher means more "
         "of your book rides on a few names — more single-name risk."
     ),
-    "Needs review": (
-        "Holdings where the discipline rule fired (REDUCE, TRIM, or REVIEW). "
-        "This list grows with problems, not with how many stocks you own."
+    "Act on": (
+        "Holdings with a trim or stop-adding action this week, from the concentration "
+        "rule. The full list and the reasons are on Home."
     ),
     "Treemap colour": (
         "Tile size is the position's weight in your book. Tile colour is the "

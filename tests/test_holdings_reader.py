@@ -139,3 +139,72 @@ def test_aggregate_holdings_by_ticker_single_lot_passthrough():
     raw = [Holding(ticker="NVDA", shares=2.0, cost_basis=400.0, account_type="RRSP")]
     out = aggregate_holdings_by_ticker(raw)
     assert out == raw
+
+
+def test_read_holdings_currency_from_ticker_when_column_missing(tmp_path):
+    from application.holdings_reader import read_holdings
+
+    p = tmp_path / "h.csv"
+    p.write_text(
+        "Symbol,Quantity,Account Type,Exchange\n"
+        "RY,10,TFSA,TSX\n"
+        "AAPL,5,RRSP,NASDAQ\n"
+        "RELIANCE,3,RRSP,NSE\n"
+        "XYZ,4,RRSP,TSXV\n"
+    )
+    by = {h.ticker: h.currency for h in read_holdings(str(p))}
+    assert by == {"RY.TO": "CAD", "AAPL": "USD", "RELIANCE.NS": "INR", "XYZ.V": "CAD"}
+
+
+def test_read_holdings_currency_column_wins(tmp_path):
+    from application.holdings_reader import read_holdings
+
+    p = tmp_path / "h.csv"
+    p.write_text(
+        "Symbol,Quantity,Account Type,Exchange,Market Price Currency\n"
+        "SHOP,1,TFSA,NYSE,cad\n"
+        "MSFT,1,TFSA,NASDAQ,\n"
+    )
+    by = {h.ticker: h.currency for h in read_holdings(str(p))}
+    assert by == {"SHOP": "CAD", "MSFT": "USD"}
+
+
+def test_currency_of_single_source():
+    from application import advisor_review, holdings_reader
+    from domain.ticker_currency import currency_of
+
+    assert advisor_review.currency_of is currency_of
+    assert holdings_reader.currency_of is currency_of
+
+
+_WS_HEADER = (
+    "Account Type,Symbol,Exchange,Security Type,Quantity,Market Price,"
+    "Market Price Currency,Book Value (CAD),Market Value,Market Value Currency\n"
+)
+
+
+def test_read_holdings_skips_currency_rows(tmp_path):
+    """Cash lines in a Wealthsimple export (Security Type CURRENCY) are cash,
+    not positions: a 'USD' row must never become the ticker USD."""
+    from application.holdings_reader import read_holdings
+
+    p = tmp_path / "h.csv"
+    p.write_text(
+        _WS_HEADER
+        + "TFSA,USD,,CURRENCY,919.3,1,USD,919.3,919.3,USD\n"
+        + "RRSP,CAD,,CURRENCY,50,1,CAD,50,50,CAD\n"
+        + "TFSA,AAPL,NASDAQ,EQUITY,2,200,USD,400,400,USD\n"
+    )
+    assert [h.ticker for h in read_holdings(str(p))] == ["AAPL"]
+
+
+def test_to_yf_does_not_double_an_existing_exchange_suffix():
+    """Some TSX rows already carry '.TO' (BCE.TO); others don't (AC)."""
+    from application.holdings_reader import _to_yf
+
+    assert _to_yf("BCE.TO", "TSX") == "BCE.TO"
+    assert _to_yf("bce.to", "XTSE") == "bce.TO"
+    assert _to_yf("AC", "TSX") == "AC.TO"
+    assert _to_yf("CTC.A", "TSX") == "CTC-A.TO"
+    assert _to_yf("ABC.V", "TSXV") == "ABC.V"
+    assert _to_yf("BRK.B", "NYSE") == "BRK-B"

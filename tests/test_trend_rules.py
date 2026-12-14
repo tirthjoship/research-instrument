@@ -170,3 +170,22 @@ def test_trailing_volatility_annualised():
     # Should be close to 0.01 * sqrt(252) ≈ 0.1587 (within 20% for alternating series)
     expected_approx = 0.01 * math.sqrt(252)
     assert 0.5 * expected_approx < v < 2.0 * expected_approx
+
+
+def test_trend_path_samples_price_and_sma_ending_today() -> None:
+    from domain.trend_rules import sma, trend_path
+
+    closes = [100.0 + i for i in range(300)]
+    prices, smas = trend_path(closes, window=200, step=5, points=52)
+    assert len(prices) == len(smas) == 21  # only 101 closes have a full 200-day SMA
+    assert prices[-1] == closes[-1]
+    assert smas[-1] == sma(closes, 200)
+    assert prices[0] < prices[-1]
+
+
+def test_trend_path_caps_points_and_needs_a_full_window() -> None:
+    from domain.trend_rules import trend_path
+
+    prices, smas = trend_path([1.0] * 600, window=200, step=5, points=52)
+    assert len(prices) == len(smas) == 52
+    assert trend_path([1.0] * 150, window=200) == ((), ())

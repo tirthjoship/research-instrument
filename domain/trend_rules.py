@@ -132,3 +132,21 @@ def trailing_volatility(daily_closes: list[float]) -> float | None:
     var = sum((r - mu) ** 2 for r in rets) / n
     daily_vol = math.sqrt(var)
     return daily_vol * math.sqrt(252)
+
+
+def trend_path(
+    closes: list[float], window: int = 200, step: int = 5, points: int = 52
+) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """Every `step`-th close ending at the last one, with its `window`-day SMA.
+
+    Only closes with a full window behind them are kept, oldest first, at most
+    `points` of them (52 weekly points = one year). Empty when no close has a
+    full window. For drawing; no rule reads it.
+    """
+    if window <= 0 or step <= 0 or points <= 0:
+        return (), ()
+    idx = list(range(len(closes) - 1, window - 2, -step))[:points]
+    idx.reverse()
+    prices = tuple(closes[i] for i in idx)
+    smas = tuple(sum(closes[i - window + 1 : i + 1]) / window for i in idx)
+    return prices, smas

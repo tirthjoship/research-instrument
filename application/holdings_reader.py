@@ -9,6 +9,8 @@ import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from domain.ticker_currency import currency_of
+
 if TYPE_CHECKING:
     from domain.models import Holding as DomainHolding
 
@@ -19,6 +21,8 @@ class Holding:
     shares: float
     cost_basis: float
     account_type: str
+    currency: str = "CAD"
+    security_type: str = "EQUITY"
 
 
 _TSX = {"TSX", "TSE", "XTSE"}
@@ -34,9 +38,19 @@ def _get(row: dict[str, str], name: str) -> str:
     return ""
 
 
+_SUFFIX = {**dict.fromkeys(_TSX, ".TO"), **dict.fromkeys(_TSXV, ".V")}
+_SUFFIX.update({"NSE": ".NS", "BSE": ".BO"})
+
+CURRENCY_TYPE = "CURRENCY"
+
+
 def _to_yf(symbol: str, exchange: str) -> str:
-    base = symbol.replace(".", "-")  # class shares: BRK.B -> BRK-B
     ex = exchange.upper()
+    suffix = _SUFFIX.get(ex, "")
+    # Some exports already carry the suffix (BCE.TO); don't add it twice.
+    if suffix and symbol.upper().endswith(suffix.upper()):
+        symbol = symbol[: -len(suffix)]
+    base = symbol.replace(".", "-")  # class shares: BRK.B -> BRK-B
     if ex in _TSX:
         return f"{base}.TO"
     if ex in _TSXV:
@@ -139,9 +153,11 @@ def aggregate_holdings_by_ticker(holdings: list[Holding]) -> list[Holding]:
     cost: dict[str, float] = defaultdict(float)
     account_types: dict[str, set[str]] = defaultdict(set)
     order: list[str] = []
+    first: dict[str, Holding] = {}
     for h in holdings:
         if h.ticker not in shares:
             order.append(h.ticker)
+            first[h.ticker] = h
         shares[h.ticker] += h.shares
         cost[h.ticker] += h.cost_basis
         account_types[h.ticker].add(h.account_type)
@@ -156,13 +172,16 @@ def aggregate_holdings_by_ticker(holdings: list[Holding]) -> list[Holding]:
                 shares=shares[ticker],
                 cost_basis=cost[ticker],
                 account_type=account_type,
+                currency=first[ticker].currency,
+                security_type=first[ticker].security_type,
             )
         )
     return out
 
 
 def read_holdings(path: str) -> list[Holding]:
-    """Parse the CSV; skip blank-symbol / non-numeric-quantity / zero-share rows."""
+    """Parse the CSV; skip blank-symbol / non-numeric-quantity / zero-share rows
+    and cash (CURRENCY) rows."""
     if not os.path.exists(path):
         return []
     out: list[Holding] = []
@@ -177,17 +196,26 @@ def read_holdings(path: str) -> list[Holding]:
                 continue
             if shares == 0:
                 continue
+            if _get(row, "security type").upper() == CURRENCY_TYPE:
+                continue  # cash line, not a position (see load_export_cash)
             try:
                 cost = float(_get(row, "book value (cad)").replace(",", "") or 0)
             except ValueError:
                 cost = 0.0
+            ticker = _to_yf(sym, _get(row, "exchange"))
             out.append(
                 Holding(
-                    ticker=_to_yf(sym, _get(row, "exchange")),
+                    ticker=ticker,
                     shares=shares,
                     cost_basis=cost,
                     account_type=_get(row, "account type")
                     or _get(row, "account classification"),
+                    # No currency column: infer from the ticker suffix, never
+                    # assume CAD (a USD stock would route to a CAD fund).
+                    currency=(
+                        _get(row, "market price currency") or currency_of(ticker)
+                    ).upper(),
+                    security_type=(_get(row, "security type") or "EQUITY").upper(),
                 )
             )
     return out

@@ -119,6 +119,34 @@ def render_sample_banner_html() -> str:
     )
 
 
+def render_uploaded_banner_html(n_holdings: int) -> str:
+    """Compact banner for a book uploaded this session (same card as the sample's)."""
+    return (
+        '<div class="ob-sample-banner" style="'
+        "padding:16px 20px 16px 18px;"
+        "display:flex;"
+        "align-items:center;"
+        'gap:14px;">'
+        '<div style="flex:1;min-width:0;">'
+        '<div style="'
+        "font-family:'Fraunces',serif;"
+        "font-size:14px;"
+        "font-weight:700;"
+        'color:#14181F;">'
+        f"Your book — {n_holdings} holdings · uploaded this session"
+        "</div>"
+        "</div>"
+        "</div>"
+    )
+
+
+def render_book_banner_html(is_sample: bool, n_holdings: int) -> str:
+    """Home banner: the sample book's text, or the uploaded book's count."""
+    if is_sample:
+        return render_sample_banner_html()
+    return render_uploaded_banner_html(n_holdings)
+
+
 def render_csv_format_tip_html() -> str:
     """Info icon with hover tooltip for holdings CSV format (legacy helper)."""
     tip = escape(CSV_UPLOAD_TIP)

@@ -50,17 +50,21 @@ def apply_table_state(
     return out
 
 
+#: Concentration status (ADR-069) from the weekly review — same palette as
+#: the treemap's glance tiles. The trend verdict never renders here.
 _PILL = {
-    "HOLD": ("#F0FDF4", "#166534"),
-    "ADD_OK": ("#ECFDF5", "#065F46"),
+    "trim": ("#FEE2E2", "#991B1B"),
+    "stop adding": ("#FEF3C7", "#92400E"),
+    "ok": ("#F0FDF4", "#166534"),
 }
 
 
-def _pill(verdict: str) -> str:
-    bg, fg = _PILL.get(verdict, ("#F1F5F9", "#475569"))
+def _pill(status: str) -> str:
+    bg, fg = _PILL.get(status, ("#F1F5F9", "#475569"))
+    label = status or "—"
     return (
         f'<span style="padding:2px 8px;border-radius:11px;font-size:.66rem;'
-        f'font-weight:700;background:{bg};color:{fg};">{verdict}</span>'
+        f'font-weight:700;background:{bg};color:{fg};">{label}</span>'
     )
 
 
@@ -105,7 +109,7 @@ def build_table_html(rows: list[PortfolioRow], state: TableState) -> str:
             f"{tooltip('Beta', 'Beta')}",
             "Cost",
         ]
-    heads.append("Verdict")
+    heads.append("Concentration")
     thead = "".join(
         f'<th style="text-align:left;font-size:.65rem;text-transform:uppercase;'
         f"letter-spacing:.04em;color:var(--ri-muted);padding:7px 9px;"

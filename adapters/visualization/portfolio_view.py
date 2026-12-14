@@ -6,13 +6,12 @@ becomes DATA-GAP (None / "Unknown"), never fabricated.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from domain.models import Holding
-
-_FLAG_ORDER = {"REDUCE": 0, "TRIM": 1, "REVIEW": 2}
-_FLAGGED = set(_FLAG_ORDER)
+from domain.ticker_currency import currency_of
 
 
 @dataclass(frozen=True)
@@ -20,8 +19,8 @@ class PortfolioRow:
     ticker: str
     sector: str
     weight: float  # % of book value
-    value: float  # market value $
-    cost: float  # cost basis $
+    value: float  # market value, CAD (see in_cad)
+    cost: float  # cost basis, CAD (broker "Book Value (CAD)")
     pnl: float  # lifetime realised %
     today: float  # intraday %
     verdict: str  # "" = DATA-GAP
@@ -29,6 +28,9 @@ class PortfolioRow:
     dividend_yield: float | None  # None = DATA-GAP
     beta: float | None
     quantity: float
+    # False when a non-CAD price could not be converted (no FX rate): value,
+    # weight and P&L then mix currencies and must be flagged, not trusted.
+    in_cad: bool = True
 
 
 def _yield_of(info: dict[str, Any]) -> float | None:
@@ -49,13 +51,28 @@ def enrich_holdings(
     prices: dict[str, dict[str, float]],
     infos: dict[str, dict[str, Any]],
     brief_by_ticker: dict[str, dict[str, Any]],
+    fx_to_cad: Mapping[str, float] | None = None,
 ) -> list[PortfolioRow]:
+    """Value every holding in CAD so it is comparable with its CAD book value.
+
+    ``fx_to_cad`` maps a trading currency (e.g. ``"USD"``) to its CAD rate.
+    A missing live price falls back to the CAD purchase price (no FX needed).
+    """
+    fx = fx_to_cad or {}
     raw: list[dict[str, Any]] = []
     total_value = 0.0
     for h in holdings:
         p = prices.get(h.symbol, {})
-        price = float(p.get("price") or h.purchase_price)
-        value = h.quantity * price
+        live = p.get("price")
+        in_cad = True
+        if live:
+            ccy = currency_of(h.symbol)
+            rate = 1.0 if ccy == "CAD" else fx.get(ccy)
+            if rate is None:
+                rate, in_cad = 1.0, False
+            value = h.quantity * float(live) * rate
+        else:
+            value = h.quantity * h.purchase_price
         total_value += value
         info = infos.get(h.symbol, {})
         brief = brief_by_ticker.get(h.symbol, {})
@@ -72,6 +89,7 @@ def enrich_holdings(
                 "dividend_yield": _yield_of(info),
                 "beta": float(beta_raw) if beta_raw is not None else None,
                 "quantity": h.quantity,
+                "in_cad": in_cad,
             }
         )
     rows: list[PortfolioRow] = []
@@ -92,6 +110,7 @@ def enrich_holdings(
                 dividend_yield=r["dividend_yield"],
                 beta=r["beta"],
                 quantity=r["quantity"],
+                in_cad=r["in_cad"],
             )
         )
     return rows
@@ -99,14 +118,3 @@ def enrich_holdings(
 
 def top5_weight(rows: list[PortfolioRow]) -> float:
     return sum(sorted((r.weight for r in rows), reverse=True)[:5])
-
-
-def split_flagged_healthy(
-    rows: list[PortfolioRow],
-) -> tuple[list[PortfolioRow], list[PortfolioRow]]:
-    flagged = sorted(
-        (r for r in rows if r.verdict in _FLAGGED),
-        key=lambda r: _FLAG_ORDER[r.verdict],
-    )
-    healthy = [r for r in rows if r.verdict not in _FLAGGED]
-    return flagged, healthy

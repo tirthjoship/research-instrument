@@ -24,6 +24,8 @@ on:
   workflow_dispatch: {}
 
 concurrency:
+  # US and India both commit data/recommendations.db (binary): one shared
+  # group serialises them so neither pushes onto a main the other moved.
   group: scheduled-buzz-scan
   cancel-in-progress: false
 
@@ -55,4 +57,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/recommendations.db
           git diff --cached --quiet || git commit -m "chore(data): scheduled buzz scan (US) $(date -u +%F)"
+          git pull --rebase origin main
           git push

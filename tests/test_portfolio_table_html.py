@@ -16,7 +16,7 @@ def _r(tk, w, pnl, yld, beta):
 def test_lean_has_core_columns_and_ticker():
     html = build_table_html([_r("AAA", 9.4, 19.1, 0.7, 1.1)], TableState())
     assert "AAA" in html
-    assert "Weight" in html and "Value" in html and "Verdict" in html
+    assert "Weight" in html and "Value" in html and "Concentration" in html
     assert "Beta" not in html  # hidden by default
 
 

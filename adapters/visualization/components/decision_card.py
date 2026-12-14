@@ -178,7 +178,7 @@ def render_expanded_card(
     card: EvidenceCard,
     *,
     case: Any | None,
-    verdict: Verdict,
+    verdict: Verdict | None,
     name: str,
     unrealized_pct: float | None,
     means: str,
@@ -186,7 +186,14 @@ def render_expanded_card(
     cost: float | None,
     returns: tuple[float, ...],
     reliability: str,
+    status_label: str | None = None,
 ) -> str:
+    """Expanded evidence card.
+
+    ``verdict=None`` renders the concentration-status header instead
+    (``status_label``, ADR-069) — My Portfolio's inspect panel, where the
+    trend verdict must not appear.
+    """
     pct = "—" if unrealized_pct is None else f"{unrealized_pct:+.1f}%"
     sym = currency_symbol(currency_for_ticker(name))
     # Build the returns display: first 4 windows (7/30/90/180d) then 1y separated
@@ -196,11 +203,26 @@ def render_expanded_card(
         ret = f"{core} | 1y: {yr_val}"
     else:
         ret = "—"
+    if verdict is None:
+        head_label = _html.escape(status_label or "—")
+        head_note = "concentration status (ADR-069) — not a forecast"
+        fired = (
+            "Concentration limits only · <b>Reliability:</b> "
+            f"{_html.escape(reliability)}. From the rules, never the AI case.</div>"
+        )
+    else:
+        head_label = verdict.value
+        head_note = "trend-break rule (v1) — review prompt, not a forecast"
+        fired = (
+            f"<b>{_html.escape(verdict.value)}</b> fired — see "
+            f'"How Verdicts Are Decided" below ↓ · <b>Reliability:</b> '
+            f"{_html.escape(reliability)}. From outcomes, never the AI case.</div>"
+        )
     return (
         '<div class="dc-card-inner">'
         f'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
-        f'<div><span style="font-family:Fraunces,serif;font-size:21px;font-weight:800">{verdict.value}</span>'
-        f'<span style="font-size:12px;color:var(--ri-muted);margin-left:8px">trend-break rule (v1) — review prompt, not a forecast</span></div></div>'
+        f'<div><span style="font-family:Fraunces,serif;font-size:21px;font-weight:800">{head_label}</span>'
+        f'<span style="font-size:12px;color:var(--ri-muted);margin-left:8px">{head_note}</span></div></div>'
         f'<div style="background:#e6f1f3;border:1px solid #cfe6ec;border-radius:8px;padding:11px 13px;'
         f'font-size:13.5px;line-height:1.55;margin-bottom:13px"><b style="color:#0a5260">What this means:</b> {_html.escape(means)}</div>'
         f'<div style="display:flex;gap:8px;margin-bottom:13px;font-size:12px">'
@@ -212,9 +234,7 @@ def render_expanded_card(
         f"{_rag_table_html(card)}"
         f'<div style="font-size:11px;color:var(--ri-muted);border-top:1px dashed #cfe6ec;'
         f'padding-top:8px;margin-top:4px">'
-        f"<b>{_html.escape(verdict.value)}</b> fired — see "
-        f'"How Verdicts Are Decided" below ↓ · <b>Reliability:</b> '
-        f"{_html.escape(reliability)}. From outcomes, never the AI case.</div>"
+        f"{fired}"
         f'<div style="font-size:10px;color:var(--ri-muted);border-top:1px dashed var(--ri-line);padding-top:7px">'
         f"Research only · attributed evidence + your rule's measured history · not a trade signal.</div>"
         "</div>"

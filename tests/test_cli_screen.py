@@ -191,6 +191,9 @@ def test_screen_candidates_json_contains_abstained(
     assert report_files
     data = json.loads(report_files[0].read_text())
     assert "abstained" in data, "JSON must contain 'abstained' field"
+    # pre-commit's end-of-file-fixer rejects files without a final newline,
+    # and the daily bot commits these straight to main.
+    assert report_files[0].read_text().endswith("}\n")
 
 
 def test_screen_candidates_json_preserves_diagnostics(
@@ -549,3 +552,11 @@ def test_no_cite_cases_skips_prefetch(
     assert (
         fake_summarizer.calls == []
     ), "summarizer must not be called without --cite-cases"
+
+
+def test_case_cache_file_ends_with_newline(tmp_path: object) -> None:
+    from application.case_cache import write_case_cache
+
+    path = tmp_path / "screen_cited_cases.json"  # type: ignore[operator]
+    write_case_cache(str(path), "2026-12-14", {})
+    assert path.read_text().endswith("}\n")
