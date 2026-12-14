@@ -43,7 +43,7 @@ def _bars(seed: int, drift: float = 0.0008, vol: float = 0.01) -> list[DailyBar]
 def _universe(
     held: list[str], extra: list[str] | None = None
 ) -> dict[str, list[DailyBar]]:
-    names = [*held, *(extra or []), "SPY", "^TNX", "UUP", "XLK", "XLF"]
+    names = [*held, *(extra or []), "SPY", "^TNX", "UUP", "XLK", "XLF", "USDCAD=X"]
     return {n: _bars(i) for i, n in enumerate(names)}
 
 
@@ -118,6 +118,18 @@ def test_look_into_has_five_and_uses_stake() -> None:
     assert [h.weight for h in r.holdings] == sorted(WEIGHTS.values(), reverse=True)
 
 
+def test_near_limit_raises_stake_and_rank() -> None:
+    uc = _uc(_universe(HELD))
+    base = _run(uc)
+    hit = _run(_uc(_universe(HELD)), [_item("trim", "HHH", None)])
+    b = {h.ticker: h for h in base.holdings}["HHH"]
+    a = {h.ticker: h for h in hit.holdings}["HHH"]
+    assert a.stake > b.stake
+    assert "HHH" not in base.look_into
+    assert "HHH" in hit.look_into
+    assert a.rank is not None
+
+
 def test_missing_bars_become_data_gaps_not_signals() -> None:
     bars = _universe(HELD)
     for t in ("FFF", "GGG", "HHH"):
@@ -151,7 +163,10 @@ def test_concentration_from_preview_items() -> None:
 def test_unrealized_pct_and_trend_facts() -> None:
     bars = _universe(HELD)
     last = bars["AAA"][-1].close
-    r = _run(_uc(bars), positions={"AAA": (10.0, 10 * last / 1.25), "BBB": (5.0, 0.0)})
+    fx = bars["USDCAD=X"][-1].close
+    r = _run(
+        _uc(bars), positions={"AAA": (10.0, 10 * last * fx / 1.25), "BBB": (5.0, 0.0)}
+    )
     by = {h.ticker: h for h in r.holdings}
     assert abs(by["AAA"].unrealized_pct - 0.25) < 1e-9  # type: ignore[operator]
     assert by["BBB"].unrealized_pct is None
@@ -173,21 +188,95 @@ def _cand(t: str, c: float) -> dict[str, Any]:
 
 
 def test_ideas_exclude_held_and_prefer_diversifiers() -> None:
-    bars = _universe(HELD, ["N1", "N2", "N3"])
-    cands = [_cand("AAA", 9.0), _cand("N1", 1.00), _cand("N2", 1.02), _cand("N3", 0.5)]
+    bars = _universe(HELD, ["N1", "N2"])
+    rng = random.Random(99)
+    # N2 is a near-copy of AAA (high correlation); N1 is independent.
+    bars["N2"] = [
+        DailyBar(b.day, b.close * (1.0 + rng.gauss(0, 0.0005)), b.volume)
+        for b in bars["AAA"]
+    ]
+    cands = [_cand("AAA", 9.0), _cand("N2", 1.04), _cand("N1", 1.00)]
     r = _run(_uc(bars), cands=cands)
     tick = [i.ticker for i in r.ideas]
     assert "AAA" not in tick
-    assert sorted(tick) == ["N1", "N2", "N3"]
-    assert tick[-1] == "N3"
     n1, n2 = (next(i for i in r.ideas if i.ticker == t) for t in ("N1", "N2"))
     assert n1.max_corr_to_book_clusters is not None
     assert n2.max_corr_to_book_clusters is not None
-    first_two = tick[:2]
-    lower = (
-        "N1" if n1.max_corr_to_book_clusters < n2.max_corr_to_book_clusters else "N2"
+    assert n2.max_corr_to_book_clusters > n1.max_corr_to_book_clusters
+    assert tick == ["N1", "N2"]  # lower composite but diversifier, within 0.05
+
+
+def test_usd_holding_unrealized_via_fx_and_disposition() -> None:
+    bars = _universe(HELD)
+    last = bars["AAA"][-1].close
+    fx = bars["USDCAD=X"][-1].close
+    # book value 20% above the CAD market value -> unrealized -16.7%
+    cost = 10 * last * fx * 1.2
+    r = _run(_uc(bars), positions={"AAA": (10.0, cost)})
+    h = {x.ticker: x for x in r.holdings}["AAA"]
+    assert h.unrealized_pct is not None
+    assert abs(h.unrealized_pct - (1 / 1.2 - 1)) < 1e-9
+    assert h.below_trend is not None
+    sig_disp = h.below_trend and h.unrealized_pct < 0
+    base = _run(_uc(_universe(HELD)))
+    # disposition feeds stake: equals base stake plus 1 * weight when True
+    base_h = {x.ticker: x for x in base.holdings}["AAA"]
+    assert (h.stake > base_h.stake) == bool(sig_disp)
+
+
+def test_cad_ticker_needs_no_fx() -> None:
+    bars = _universe(["XAA.TO", *HELD[1:]])
+    del bars["USDCAD=X"]
+    w = {"XAA.TO": 0.5, "BBB": 0.5}
+    last = bars["XAA.TO"][-1].close
+    r = WeeklyReviewUseCase(FakeDailyBars(bars), FakeFlowFacts({})).run(
+        weights=w,
+        sectors={},
+        positions={"XAA.TO": (4.0, 4 * last / 1.1)},
+        preview_advice=[],
+        screen_candidates=[],
+        regime="x",
+        as_of=AS_OF,
     )
-    assert first_two[0] == lower  # composites within 0.05: lower correlation first
+    h = {x.ticker: x for x in r.holdings}["XAA.TO"]
+    assert h.unrealized_pct is not None and abs(h.unrealized_pct - 0.1) < 1e-9
+
+
+def test_usd_without_fx_bar_is_none() -> None:
+    bars = _universe(HELD)
+    del bars["USDCAD=X"]
+    last = bars["AAA"][-1].close
+    r = _run(_uc(bars), positions={"AAA": (10.0, 10 * last)})
+    h = {x.ticker: x for x in r.holdings}["AAA"]
+    assert h.unrealized_pct is None
+
+
+class _LeakyBars:
+    """Port that ignores the end date and returns a future bar."""
+
+    def __init__(self, bars: dict[str, list[DailyBar]]) -> None:
+        self._bars = bars
+
+    def daily_bars(
+        self, tickers: list[str], start: date, end: date
+    ) -> dict[str, list[DailyBar]]:
+        return {t: self._bars[t] for t in tickers if t in self._bars}
+
+
+def test_future_bars_are_dropped() -> None:
+    bars = _universe(HELD)
+    clean = _run(WeeklyReviewUseCase(_LeakyBars(_universe(HELD)), FakeFlowFacts({})))
+    future = AS_OF + timedelta(days=3)
+    bars["AAA"] = [*bars["AAA"], DailyBar(future, 1.0, 1.0)]
+    bars["USDCAD=X"] = [*bars["USDCAD=X"], DailyBar(future, 50.0, 1.0)]
+    last = bars["AAA"][-2].close
+    r = _run(
+        WeeklyReviewUseCase(_LeakyBars(bars), FakeFlowFacts({})),
+        positions={"AAA": (10.0, 10 * last * bars["USDCAD=X"][-2].close)},
+    )
+    h = {x.ticker: x for x in r.holdings}["AAA"]
+    assert h.unrealized_pct is not None and abs(h.unrealized_pct) < 1e-9
+    assert h.split == {x.ticker: x for x in clean.holdings}["AAA"].split
 
 
 def test_round_trip_dict() -> None:

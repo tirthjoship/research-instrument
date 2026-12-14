@@ -25,6 +25,7 @@ from domain.money_flow import (
 )
 from domain.ports import DailyBar, DailyBarsPort, FlowFactsPort
 from domain.stake import STAKE_RULES_VERSION, HoldingSignals, rank_look_into, stake
+from domain.ticker_currency import currency_of
 from domain.trend_rules import above_trend, sma
 from domain.variance_decomposition import (
     FACTOR_PROXIES,
@@ -37,6 +38,7 @@ BAR_WINDOW_DAYS = 400
 TREND_WINDOW = 200
 LOOK_INTO_N = 5
 IDEAS_N = 5
+FX_TICKER = "USDCAD=X"
 IDEA_TIE = 0.05
 _CLOSE_KINDS = ("trim", "stop_adding")
 
@@ -79,6 +81,18 @@ class WeeklyReview:
     preview_advice: tuple[dict[str, object], ...]
     data_gaps: tuple[str, ...]
     metrics: dict[str, float]
+
+
+def _fx_to_cad(
+    ticker: str, series: dict[str, list[tuple[date, float]]]
+) -> float | None:
+    """Price-to-CAD rate: 1.0 for CAD names, last USDCAD close for USD names."""
+    ccy = currency_of(ticker)
+    if ccy == "CAD":
+        return 1.0
+    if ccy == "USD" and series.get(FX_TICKER):
+        return series[FX_TICKER][-1][1]
+    return None
 
 
 def _concentration(
@@ -132,7 +146,9 @@ class WeeklyReviewUseCase:
         )[:IDEAS_N]
         cand_tickers = [str(c["ticker"]) for c in cands]
         etfs = sorted({SECTOR_ETF[s] for s in sectors.values() if s in SECTOR_ETF})
-        want = sorted({*held, *FACTOR_PROXIES.values(), *etfs, *cand_tickers})
+        want = sorted(
+            {*held, *FACTOR_PROXIES.values(), *etfs, *cand_tickers, FX_TICKER}
+        )
 
         t0 = self._clock()
         got = self._bars.daily_bars(
@@ -174,6 +190,9 @@ class WeeklyReviewUseCase:
         flows: dict[str, FlowFacts],
     ) -> WeeklyReview:
         held = sorted(weights)
+        # Safety net: never use a bar dated after as_of.
+        got = {t: [b for b in rows if b.day <= as_of] for t, rows in got.items()}
+        got = {t: rows for t, rows in got.items() if rows}
         series = {
             t: [(b.day, b.close) for b in sorted(rows, key=lambda b: b.day)]
             for t, rows in got.items()
@@ -197,8 +216,9 @@ class WeeklyReviewUseCase:
             if len(closes) >= TREND_WINDOW:
                 below = not above_trend(closes[-1], sma(closes, TREND_WINDOW))
             pos = positions.get(t)
-            if closes and pos is not None and pos[1] > 0:
-                unreal = pos[0] * closes[-1] / pos[1] - 1.0
+            fx = _fx_to_cad(t, series)
+            if closes and pos is not None and pos[1] > 0 and fx is not None:
+                unreal = pos[0] * closes[-1] * fx / pos[1] - 1.0
             disposition = (
                 None if below is None or unreal is None else (below and unreal < 0)
             )

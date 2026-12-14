@@ -25,7 +25,6 @@ from ._cli_group import cli
 from .advisor_commands import _advise_use_case as _build_advise
 
 BARS_CACHE = Path("data/cache/daily_bars")
-SECTOR_CACHE = "data/cache/sector_map.json"
 
 
 def _advise_use_case(ledger: AdvisorLedger) -> AdviseUseCase:
@@ -44,7 +43,7 @@ def _review_use_case() -> WeeklyReviewUseCase:
 def _sectors(tickers: list[str]) -> dict[str, str]:
     from adapters.data.sector_provider import SectorProvider
 
-    provider = SectorProvider(cache_path=SECTOR_CACHE)
+    provider = SectorProvider()
     return {t: provider.sector(t) or "Unknown" for t in tickers}
 
 
@@ -85,11 +84,10 @@ def weekly_review(
             holdings_on=holdings_date(holdings, as_of),
         )
     weights = dict(report.ticker_weights)
-    # cost_basis is "book value (cad)": comparable with a close only when the
-    # ticker trades in CAD, so other currencies get no unrealized figure.
+    # cost_basis is "book value (cad)"; the use case converts closes to CAD.
     positions: dict[str, tuple[float, float]] = {}
     for h in rows:
-        if h.ticker in weights and h.currency == "CAD":
+        if h.ticker in weights:
             sh, cb = positions.get(h.ticker, (0.0, 0.0))
             positions[h.ticker] = (sh + h.shares, cb + h.cost_basis)
     regime, candidates = "unknown", []

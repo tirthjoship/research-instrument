@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
 from application.advise_use_case import AdviceReport
+from application.advisor_ledger import AdvisorLedger
 from application.cli import cli
 from application.cli import review_commands as rc
 from application.weekly_review_use_case import WeeklyReviewUseCase
@@ -18,6 +20,9 @@ from tests.fakes.flow_facts_fake import FakeFlowFacts
 from tests.test_weekly_review_use_case import _item, _universe
 
 TICKERS = ["AAA", "BBB", "CCC"]
+
+
+ROOTS: list[str] = []
 
 
 class _FakeAdvise:
@@ -45,7 +50,14 @@ def test_weekly_review_writes_json_and_prints_no_amounts(
     )
     brief = tmp_path / "b.json"
     brief.write_text(json.dumps({"regime": "NEUTRAL", "candidates": []}))
-    monkeypatch.setattr(rc, "_advise_use_case", lambda ledger: _FakeAdvise())
+    ROOTS.clear()
+
+    def build(ledger: AdvisorLedger) -> _FakeAdvise:
+        ROOTS.append(ledger._root)
+        assert Path(ledger._root).is_dir()
+        return _FakeAdvise()
+
+    monkeypatch.setattr(rc, "_advise_use_case", build)
     monkeypatch.setattr(
         rc,
         "_review_use_case",
@@ -79,3 +91,7 @@ def test_weekly_review_writes_json_and_prints_no_amounts(
     assert data["holdings"][0]["concentration"] == "trim"
     assert res.output.startswith("review: 3 holdings, 0 data gaps, ")
     assert "$" not in res.output and "5000" not in res.output
+    assert len(ROOTS) == 1
+    root = Path(ROOTS[0])
+    assert root.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+    assert not root.exists()
