@@ -22,8 +22,10 @@ from adapters.visualization.book_context import (
     SESSION_BRIEF_PATH_KEY,
     SESSION_HOLDINGS_CSV_KEY,
     SESSION_REPORTS_DIR_KEY,
+    SESSION_REVIEW_PATH_KEY,
     SESSION_SAMPLE_REFRESH_BRIEF_KEY,
     SESSION_SAMPLE_REFRESH_REPORTS_KEY,
+    SESSION_SAMPLE_REFRESH_REVIEW_KEY,
     UIBookContext,
     resolve_ui_book_context,
 )
@@ -54,7 +56,10 @@ from adapters.visualization.data_loader import (
     load_weekly_brief,
     staleness_days,
 )
-from adapters.visualization.holdings_syncer import rebuild_weekly_brief_cached
+from adapters.visualization.holdings_syncer import (
+    rebuild_weekly_brief_cached,
+    rebuild_weekly_review,
+)
 from adapters.visualization.run_gate import RUN_GATE_HELP, evaluate_run_gate
 from adapters.visualization.run_gate import get_last_run_ts as _gate_get_last_run_ts
 from adapters.visualization.run_gate import is_processing as _gate_is_processing
@@ -547,7 +552,8 @@ def _start_dashboard_rebuild_background(
     out_path: str | None = None,
     progress_path: str | None = None,
 ) -> None:
-    """Rebuild brief_summary.json in a daemon thread (non-blocking).
+    """Rebuild brief_summary.json, then weekly_review.json next to it, in a
+    daemon thread (non-blocking). The .done marker is written only after both.
 
     ``holdings_csv``/``out_path`` default to the personal dogfood paths; the
     session-upload path passes a session/temp pair so the rebuild never
@@ -562,7 +568,12 @@ def _start_dashboard_rebuild_background(
     st.session_state[_HOME_BRIEF_STARTED_AT_KEY] = _time_time()
     st.session_state[_HOME_BRIEF_PROGRESS_PATH_KEY] = progress_path
     st.session_state.pop("home_brief_rebuild_error", None)
+    st.session_state.pop("home_review_rebuild_error", None)
     _gate_set_processing(_GATE_NAME, True)
+
+    brief_md = Path(out_path or "data/personal/weekly_brief.md")
+    brief_summary = str(brief_md.with_name("brief_summary.json"))
+    review_out = str(brief_md.with_name("weekly_review.json"))
 
     def _worker() -> None:
         try:
@@ -573,6 +584,12 @@ def _start_dashboard_rebuild_background(
             )
         except Exception:  # noqa: BLE001
             st.session_state["home_brief_rebuild_error"] = True
+        else:
+            # A failed review must not mark the (good) brief as failed.
+            try:
+                rebuild_weekly_review(holdings_csv, brief_summary, review_out)
+            except Exception:  # noqa: BLE001
+                st.session_state["home_review_rebuild_error"] = True
         finally:
             # Best-effort — a background thread's st.session_state write has
             # no ScriptRunContext and is not reliably observed by the polling
@@ -610,11 +627,13 @@ def _trigger_brief_run(ctx: UIBookContext) -> None:
     _replace_tracked_tmp_dir(_HOME_BRIEF_RUN_TMP_DIR_KEY, tmp_dir)
     out_path = str(Path(tmp_dir) / "weekly_brief.md")
     brief_path = str(Path(tmp_dir) / "brief_summary.json")
+    review_path = str(Path(tmp_dir) / "weekly_review.json")
     progress_path = str(Path(tmp_dir) / "rebuild_progress.json")
 
     if ctx.is_sample:
         st.session_state[SESSION_SAMPLE_REFRESH_BRIEF_KEY] = brief_path
         st.session_state[SESSION_SAMPLE_REFRESH_REPORTS_KEY] = _REPORTS_DIR
+        st.session_state[SESSION_SAMPLE_REFRESH_REVIEW_KEY] = review_path
         _start_dashboard_rebuild_background(
             holdings_csv="data/sample/sample_book.csv",
             out_path=out_path,
@@ -624,6 +643,7 @@ def _trigger_brief_run(ctx: UIBookContext) -> None:
         holdings_csv = st.session_state.get(SESSION_HOLDINGS_CSV_KEY)
         st.session_state[SESSION_BRIEF_PATH_KEY] = brief_path
         st.session_state[SESSION_REPORTS_DIR_KEY] = _REPORTS_DIR
+        st.session_state[SESSION_REVIEW_PATH_KEY] = review_path
         _start_dashboard_rebuild_background(
             holdings_csv=holdings_csv,
             out_path=out_path,

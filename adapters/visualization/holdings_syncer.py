@@ -121,3 +121,27 @@ def rebuild_weekly_brief_cached(
     if progress_path is not None:
         cmd += ["--progress-path", progress_path]
     subprocess.run(cmd, check=True)
+
+
+def rebuild_weekly_review(
+    holdings_csv: str | None, brief_summary: str, out_path: str
+) -> None:
+    """Run the weekly-review CLI, writing ``weekly_review.json`` to ``out_path``.
+
+    ``brief_summary`` is the brief_summary.json the weekly-brief rebuild just
+    wrote; it supplies the regime and the screen ideas. ``holdings_csv``
+    defaults to the personal dogfood CSV, like ``rebuild_weekly_brief_cached``.
+    """
+    cmd = [
+        sys.executable,
+        "-m",
+        "application.cli",
+        "weekly-review",
+        "--holdings",
+        str(holdings_csv or HOLDINGS_CSV_PATH),
+        "--brief-summary",
+        brief_summary,
+        "--out",
+        out_path,
+    ]
+    subprocess.run(cmd, check=True)

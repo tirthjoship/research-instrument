@@ -2596,3 +2596,228 @@ def test_poll_dashboard_rebuild_clears_via_done_marker_even_if_session_state_stu
     assert reran, "expected st.rerun() once the .done marker is found"
     assert st.session_state[wb._HOME_BRIEF_PROCESSING_KEY] is False
     assert not (tmp_path / "rebuild_progress.json.done").exists()
+
+
+# ---------------------------------------------------------------------------
+# Task 7 (P2b-1): the rebuild also writes weekly_review.json, and Home shows
+# the new brief as soon as the rebuild's .done marker lands.
+# ---------------------------------------------------------------------------
+
+
+class _SyncThread:
+    def __init__(self, target, daemon=True) -> None:  # type: ignore[no-untyped-def]
+        self._target = target
+
+    def start(self) -> None:
+        self._target()
+
+
+def test_worker_builds_review_before_done_marker(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    progress = tmp_path / "rebuild_progress.json"
+    marker = tmp_path / "rebuild_progress.json.done"
+    events: list[tuple[str, object]] = []
+
+    def fake_brief(**k):  # type: ignore[no-untyped-def]
+        events.append(("brief", marker.exists()))
+
+    def fake_review(holdings_csv, brief_summary, out_path):  # type: ignore[no-untyped-def]
+        events.append(("review", marker.exists()))
+        events.append(("review_args", (holdings_csv, brief_summary, out_path)))
+
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", fake_brief)
+    monkeypatch.setattr(wb, "rebuild_weekly_review", fake_review)
+
+    wb._start_dashboard_rebuild_background(
+        holdings_csv="data/sample/sample_book.csv",
+        out_path=str(tmp_path / "weekly_brief.md"),
+        progress_path=str(progress),
+    )
+
+    assert [e[0] for e in events] == ["brief", "review", "review_args"]
+    assert events[0][1] is False and events[1][1] is False  # marker not yet
+    assert events[2][1] == (
+        "data/sample/sample_book.csv",
+        str(tmp_path / "brief_summary.json"),
+        str(tmp_path / "weekly_review.json"),
+    )
+    assert marker.exists()
+
+
+def test_worker_skips_review_when_brief_fails_but_still_marks_done(
+    tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+
+    def boom(**k):  # type: ignore[no-untyped-def]
+        raise RuntimeError("cli failed")
+
+    reviewed: list[object] = []
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", boom)
+    monkeypatch.setattr(wb, "rebuild_weekly_review", lambda *a: reviewed.append(a))
+    progress = tmp_path / "rebuild_progress.json"
+
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+
+    assert reviewed == []
+    assert st.session_state["home_brief_rebuild_error"] is True
+    assert (tmp_path / "rebuild_progress.json.done").exists()
+
+
+def test_worker_review_failure_does_not_flag_brief_failed(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(wb.threading, "Thread", _SyncThread)
+    monkeypatch.setattr(wb, "rebuild_weekly_brief_cached", lambda **k: None)
+
+    def boom(*a):  # type: ignore[no-untyped-def]
+        raise RuntimeError("review cli failed")
+
+    monkeypatch.setattr(wb, "rebuild_weekly_review", boom)
+    progress = tmp_path / "rebuild_progress.json"
+
+    wb._start_dashboard_rebuild_background(
+        out_path=str(tmp_path / "weekly_brief.md"), progress_path=str(progress)
+    )
+
+    assert "home_brief_rebuild_error" not in st.session_state
+    assert st.session_state["home_review_rebuild_error"] is True
+    assert (tmp_path / "rebuild_progress.json.done").exists()
+
+
+def test_context_review_path_sample_and_session(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization import book_context as bc
+    from application.holdings_reader import Holding
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    assert bc.SAMPLE_REVIEW_PATH == "data/sample/weekly_review.json"
+    assert bc.resolve_ui_book_context().review_path == bc.SAMPLE_REVIEW_PATH
+
+    # Run brief while viewing the sample: session-scoped refresh, still sample.
+    monkeypatch.setattr(
+        st,
+        "session_state",
+        {bc.SESSION_SAMPLE_REFRESH_REVIEW_KEY: "/tmp/refresh/weekly_review.json"},
+        raising=False,
+    )
+    ctx = bc.resolve_ui_book_context()
+    assert ctx.is_sample is True
+    assert ctx.review_path == "/tmp/refresh/weekly_review.json"
+
+    # Uploaded book: the session review path set by _trigger_brief_run wins.
+    monkeypatch.setattr(
+        st,
+        "session_state",
+        {
+            bc.SESSION_BOOK_KEY: [Holding("COST", 5.0, 900.0, "TFSA")],
+            bc.SESSION_IS_SAMPLE_KEY: False,
+            bc.SESSION_BRIEF_PATH_KEY: "/tmp/up/brief_summary.json",
+            bc.SESSION_REVIEW_PATH_KEY: "/tmp/run/weekly_review.json",
+        },
+        raising=False,
+    )
+    assert bc.SESSION_REVIEW_PATH_KEY == "session_review_path"
+    assert bc.resolve_ui_book_context().review_path == "/tmp/run/weekly_review.json"
+
+    # Uploaded book before any Run click: the review sits next to its brief —
+    # never the sample book's review.
+    del st.session_state[bc.SESSION_REVIEW_PATH_KEY]
+    assert bc.resolve_ui_book_context().review_path == "/tmp/up/weekly_review.json"
+
+
+def test_trigger_brief_run_sets_review_path_next_to_brief(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import streamlit as st
+
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    for is_sample, key in (
+        (True, bc.SESSION_SAMPLE_REFRESH_REVIEW_KEY),
+        (False, bc.SESSION_REVIEW_PATH_KEY),
+    ):
+        monkeypatch.setattr(st, "session_state", {}, raising=False)
+        monkeypatch.setattr(wb, "_start_dashboard_rebuild_background", lambda **k: None)
+        ctx = bc.UIBookContext(
+            book=[], is_sample=is_sample, brief_path="x", reports_dir="y"
+        )
+        wb._trigger_brief_run(ctx)
+        brief_key = (
+            bc.SESSION_SAMPLE_REFRESH_BRIEF_KEY
+            if is_sample
+            else bc.SESSION_BRIEF_PATH_KEY
+        )
+        brief = st.session_state[brief_key]
+        assert st.session_state[key] == brief.replace(
+            "brief_summary.json", "weekly_review.json"
+        )
+
+
+def _home_app() -> None:
+    """AppTest script: Home with network-touching pieces stubbed out."""
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
+    wb.render_advisor_from_environment = lambda: None  # type: ignore[assignment]
+    wb._handle_onboarding = lambda: None  # type: ignore[assignment]
+    wb.render()
+
+
+def test_home_shows_new_brief_after_marker_without_tab_switch(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Regression (site audit): Run brief finished and wrote brief_summary.json,
+    yet Home kept saying 'no brief yet' until a tab switch.
+
+    State mirrors the moment after the Run click: the session brief path
+    points at a not-yet-written file and the rebuild is processing. Then the
+    worker writes the brief + .done marker, and the poll fragment reruns the
+    app (AppTest cannot advance fragment timers, but a full run executes the
+    poll fragment, which sees the marker and calls st.rerun())."""
+    from streamlit.testing.v1 import AppTest
+
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    brief = tmp_path / "brief_summary.json"
+    progress = tmp_path / "rebuild_progress.json"
+    marker = tmp_path / "rebuild_progress.json.done"
+
+    at = AppTest.from_function(_home_app, default_timeout=30)
+    at.session_state["book"] = []
+    at.session_state["is_sample_book"] = True
+    at.session_state[bc.SESSION_SAMPLE_REFRESH_BRIEF_KEY] = str(brief)
+    at.session_state[wb._HOME_BRIEF_PROCESSING_KEY] = True
+    at.session_state[wb._HOME_BRIEF_PROGRESS_PATH_KEY] = str(progress)
+    at.run()
+    assert not at.exception
+    assert [c.value for c in at.caption] == ["Weekly brief — no brief yet"]
+
+    import datetime as _dt
+
+    today = _dt.date.today().isoformat()
+    brief.write_text(
+        json.dumps(
+            {"as_of": today, "regime": "neutral", "vs_market_1y": 0.0, "holdings": []}
+        )
+    )
+    marker.write_text("1")
+
+    at.run()  # poll fragment sees the marker -> st.rerun() -> full app rerun
+    assert not at.exception
+    assert not marker.exists(), "poll fragment should have consumed the marker"
+    assert [c.value for c in at.caption] == ["Weekly brief — 0 days old"]

@@ -197,3 +197,41 @@ def test_rebuild_weekly_brief_cached_accepts_session_paths(monkeypatch, tmp_path
     assert str(session_out) in cmd
     assert "data/personal/holdings.csv" not in cmd
     assert "data/personal/weekly_brief.md" not in cmd
+
+
+def test_rebuild_weekly_review_invokes_review_cli(monkeypatch, tmp_path):
+    """The dashboard rebuild runs the Task 6 weekly-review CLI, feeding it the
+    brief_summary.json just written so regime + ideas carry through."""
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+        assert check is True
+        calls.append(cmd)
+
+    monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
+
+    csv = str(tmp_path / "holdings.csv")
+    brief = str(tmp_path / "brief_summary.json")
+    out = str(tmp_path / "weekly_review.json")
+    holdings_syncer.rebuild_weekly_review(csv, brief, out)
+
+    assert len(calls) == 1
+    cmd = calls[0]
+    assert cmd[1:4] == ["-m", "application.cli", "weekly-review"]
+    assert cmd[cmd.index("--holdings") + 1] == csv
+    assert cmd[cmd.index("--brief-summary") + 1] == brief
+    assert cmd[cmd.index("--out") + 1] == out
+
+
+def test_rebuild_weekly_review_defaults_holdings_to_personal_csv(monkeypatch):
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, check):  # type: ignore[no-untyped-def]
+        calls.append(cmd)
+
+    monkeypatch.setattr(holdings_syncer.subprocess, "run", fake_run)
+
+    holdings_syncer.rebuild_weekly_review(None, "b.json", "r.json")
+
+    cmd = calls[0]
+    assert cmd[cmd.index("--holdings") + 1] == holdings_syncer.HOLDINGS_CSV_PATH

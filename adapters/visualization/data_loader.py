@@ -416,9 +416,17 @@ def load_brief_summary(
     import streamlit as st  # noqa: PLC0415
 
     abs_path = os.path.abspath(path)
+    # The file's mtime is part of the cache key. Keying on the path alone
+    # memoised a None for a not-yet-written session brief (the "Run brief"
+    # temp path is read while the rebuild is still running), so Home kept
+    # showing "no brief yet" for the full TTL after the rebuild finished.
+    try:
+        mtime_ns: int | None = os.stat(abs_path).st_mtime_ns
+    except OSError:
+        mtime_ns = None
 
     @st.cache_data(ttl=300)
-    def _load(p: str) -> dict[str, Any] | None:
+    def _load(p: str, mtime_key: int | None) -> dict[str, Any] | None:
         _p = Path(p)
         if not _p.exists():
             return None
@@ -427,7 +435,7 @@ def load_brief_summary(
         except (json.JSONDecodeError, OSError):
             return None
 
-    return _load(abs_path)
+    return _load(abs_path, mtime_ns)
 
 
 def load_screen_history(reports_dir: str = "data/reports") -> list[dict[str, Any]]:
