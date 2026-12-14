@@ -4,6 +4,7 @@ Adapters implement these ports; domain and application depend only
 on these abstractions. Ports support point-in-time access and leakage pruning.
 """
 
+from dataclasses import dataclass
 from datetime import date as _date
 from datetime import datetime
 from typing import Protocol, runtime_checkable
@@ -28,6 +29,7 @@ from .models import (
     StockRecommendation,
     WeeklyReport,
 )
+from .money_flow import FlowFacts
 from .surfaced_call import CallOutcome, Horizon, SurfacedCall
 from .universe import UniverseEntry
 
@@ -375,3 +377,26 @@ class TickerResolverPort(Protocol):
     def resolve(self, ticker: str) -> tuple[str, str]:
         """Return (company_name, sector). Never raises — returns ("", "unknown") on failure."""
         ...
+
+
+@dataclass(frozen=True)
+class DailyBar:
+    """One adjusted daily bar: trading day, close, share volume."""
+
+    day: _date
+    close: float
+    volume: float
+
+
+class DailyBarsPort(Protocol):
+    """Port: batched daily bars. Tickers with no data are absent; never raises per ticker."""
+
+    def daily_bars(
+        self, tickers: list[str], start: _date, end: _date
+    ) -> dict[str, list[DailyBar]]: ...
+
+
+class FlowFactsPort(Protocol):
+    """Port: per-ticker money-flow facts. Never raises; failed lookups are None."""
+
+    def flow_facts(self, ticker: str, as_of: _date) -> FlowFacts: ...
