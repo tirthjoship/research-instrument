@@ -296,6 +296,14 @@ def _benchmark(macro: dict[str, Any]) -> str:
     )
 
 
+#: Reader-facing flag names; the raw code stays in the hover title.
+_FLAG_TITLE = {
+    "SYSTEMATIC_DOMINANT": "One market-wide bet",
+    "FACTOR_DOMINANCE": "One factor dominates",
+    "DRIFT": "Factor mix drifted",
+}
+
+
 def _flags_footer(
     flags: list[str],
     coverage_holdings: Any,
@@ -311,7 +319,7 @@ def _flags_footer(
             '<div class="risk-flagcard">'
             '<span class="risk-fdot"></span>'
             '<div class="risk-ft">'
-            f"<b>{flag}</b>"
+            f'<b title="{flag}">{_FLAG_TITLE.get(flag, flag.replace("_", " ").title())}</b>'
             f"{meaning} {action}"
             "</div></div>"
         )
