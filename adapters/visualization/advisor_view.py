@@ -186,6 +186,16 @@ class ActOnRow:
 
 
 _WEIGHT = re.compile(r"(\d+(?:\.\d+)?)% of the book")
+# Trend-verdict tokens the advisor embeds in reasons, e.g. "NVDA (REVIEW)" or
+# "(REVIEW/TRIM)". Only concentration acts, so Act on never shows them (R10a).
+_VERDICT_TOKEN = re.compile(
+    r"\s*\((?:TRIM|REDUCE|REVIEW|HOLD|ADD_OK)(?:/(?:TRIM|REDUCE|REVIEW|HOLD|ADD_OK))*\)"
+)
+
+
+def strip_verdict_tokens(text: str) -> str:
+    """Drop parenthesised trend verdicts such as "(TRIM)" from shown text."""
+    return _VERDICT_TOKEN.sub("", text)
 
 
 def _subject(item: dict[str, Any]) -> str:
@@ -212,6 +222,16 @@ def _headline(item: dict[str, Any]) -> str:
     if kind == "stop_adding":
         m = _WEIGHT.search(str(item.get("reason") or ""))
         return f"Stop adding: {name}" + (f" ({m.group(1)}%)" if m else "")
+    if kind == "glide":
+        tier = item.get("tier")
+        sector = item.get("sector")
+        if tier:
+            what = f"{tier} tier above target"
+        elif sector:
+            what = f"{sector}, a candidate to fund Core while it is below target"
+        else:
+            what = "a candidate to fund Core while it is below target"
+        return f"Glide {name}: {what}{_money(item)}"
     return f"{_KIND_LABELS.get(kind, kind)} {name}".strip()
 
 
@@ -246,8 +266,10 @@ def act_on_rows(
         out.append(
             ActOnRow(
                 headline=_headline(r),
-                why=str(r.get("reason") or ""),
-                explainer=str(info.get("what", "")) if isinstance(info, dict) else "",
+                why=strip_verdict_tokens(str(r.get("reason") or "")),
+                explainer=strip_verdict_tokens(
+                    str(info.get("what", "")) if isinstance(info, dict) else ""
+                ),
                 routes=tuple(routes.get(str(r.get("key")), [])),
                 logged=logged,
                 kind=str(r["kind"]),
@@ -257,8 +279,8 @@ def act_on_rows(
 
 
 def act_on_count(rows: list[ActOnRow]) -> int:
-    """Rows that need a decision: trims and stop-adding."""
-    return sum(1 for r in rows if r.kind in {"trim", "stop_adding"})
+    """Rows Act on lists: trims, stop-adding and glide (ruling R10a)."""
+    return sum(1 for r in rows if r.kind in _ACT_ON_KINDS)
 
 
 def _explainers() -> dict[str, Any]:

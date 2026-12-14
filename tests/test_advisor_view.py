@@ -272,7 +272,7 @@ def test_zero_amount_route_dropped() -> None:
     assert len(rows) == 1 and rows[0].routes == ()
 
 
-def test_act_on_count_counts_trim_and_stop_adding() -> None:
+def test_act_on_count_counts_trim_stop_adding_and_glide() -> None:
     from adapters.visualization.advisor_view import act_on_count, act_on_rows
 
     rows = act_on_rows(
@@ -280,7 +280,7 @@ def test_act_on_count_counts_trim_and_stop_adding() -> None:
         set(),
         logged=True,
     )
-    assert act_on_count(rows) == 4
+    assert act_on_count(rows) == 5  # trim + stop_adding + glide (R10a)
 
 
 def test_load_voided_keys_local_and_missing(tmp_path: Path) -> None:
@@ -423,9 +423,47 @@ def test_review_items_never_reach_act_on() -> None:
         ticker="AAPL",
         reason="AAPL has a sell-side risk flag (TRIM); review the position.",
     )
-    glide = _row(key="2026-12-13|glide|NVDA|None", kind="glide", ticker="NVDA")
-    rows = act_on_rows(_act_items() + [review, glide], set(), logged=False)
+    glide = _row(
+        key="2026-12-13|glide|NVDA|None",
+        kind="glide",
+        ticker="NVDA",
+        reason="NVDA (REVIEW/TRIM) is a candidate to fund the Core while Core "
+        "is below target.",
+        explainer="glide",
+    )
+    explainers = {"glide": {"what": "Flagged (REDUCE) names fund the core."}}
+    rows = act_on_rows(
+        _act_items() + [review, glide], set(), logged=False, explainers=explainers
+    )
     assert {r.kind for r in rows} == {"trim", "stop_adding", "glide"}
     assert not any(r.headline.startswith("Review ") for r in rows)
-    assert not any("(TRIM)" in r.why for r in rows)
-    assert act_on_count(rows) == 4
+    for r in rows:
+        shown = f"{r.headline} {r.why} {r.explainer} {' '.join(r.routes)}"
+        for token in ("(TRIM)", "(REVIEW)", "(REDUCE)", "(HOLD)", "(ADD_OK)"):
+            assert token not in shown, (token, shown)
+        assert "REVIEW/TRIM" not in shown
+    # glide counts as an Act on row (R10a): 3 trims/stop-adding + 1 glide
+    assert act_on_count(rows) == 5
+
+
+def test_glide_headline_built_from_fields() -> None:
+    from adapters.visualization.advisor_view import act_on_rows
+
+    with_tier = _row(
+        key="g1", kind="glide", ticker="NVDA", tier="Moonshot", amount_cad=551.19
+    )
+    sector_only = _row(
+        key="g2",
+        kind="glide",
+        ticker="GOOGL",
+        sector="Communication Services",
+        amount_cad=None,
+    )
+    rows = act_on_rows([with_tier, sector_only], set(), logged=False)
+    heads = [r.headline for r in rows]
+    assert heads[0] == "Glide NVDA: Moonshot tier above target (≈$551)"
+    assert heads[1] == (
+        "Glide GOOGL: Communication Services, a candidate to fund Core "
+        "while it is below target"
+    )
+    assert "≈" not in heads[1]

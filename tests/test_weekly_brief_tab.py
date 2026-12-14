@@ -2017,10 +2017,30 @@ def test_sample_act_on_has_no_review_flags() -> None:
     texts = _act_on_texts(at)
     assert texts, "ACT ON section expected"
     assert not any(t.startswith("**Review ") for t in texts)
-    assert not any("(TRIM)" in t for t in texts)
-    for e in at.expander:
-        for child in e.markdown:
-            assert "(TRIM)" not in str(child.value)
+    tokens = ("(TRIM)", "(REVIEW)", "(REDUCE)")
+    for t in texts:
+        for token in tokens:
+            assert token not in t, (token, t)
+    why = [e for e in at.expander if e.label == "Why"]
+    assert why, "Act on rows keep their Why expanders"
+    for e in why:
+        for kind in ("markdown", "caption"):
+            for child in getattr(e, kind):
+                for token in tokens:
+                    assert token not in str(child.value), (token, child.value)
+
+
+def test_sample_home_act_on_rows_match_act_on_count() -> None:
+    """R10a: My Portfolio's hero count equals the rows Home lists."""
+    import adapters.visualization.tabs.positions as positions
+    from adapters.visualization.data_loader import load_weekly_review
+
+    at = _run_review_home()
+    headlines = [t for t in _act_on_texts(at) if t.startswith("**")]
+    review = load_weekly_review("data/sample/weekly_review.json")
+    assert len(headlines) == positions._book_act_on_count(True, review)
+    glide = [h for h in headlines if h.startswith("**Glide ")]
+    assert glide and all(": " in h for h in glide)
 
 
 def test_sample_stale_brief_is_a_caption_not_an_error() -> None:
