@@ -88,8 +88,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/sample/screen_20*.json data/sample/screen_cited_cases.json
-          git add data/sample/ca/screen_20*.json data/sample/ca/screen_cited_cases.json
-          git add data/sample/in/screen_20*.json data/sample/in/screen_cited_cases.json
+          # Quoted pathspecs let git match tracked files the prune step deleted;
+          # a shell glob only sees files still on disk, so deletions were never
+          # committed and old snapshots piled up.
+          for dir in data/sample data/sample/ca data/sample/in; do
+            git add -A -- "$dir/screen_20*.json" "$dir/screen_cited_cases.json"
+          done
           git diff --cached --quiet || git commit -m "chore(data): scheduled screen snapshot $(date -u +%F)"
+          git pull --rebase origin main
           git push

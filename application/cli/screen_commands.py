@@ -221,7 +221,7 @@ def screen_candidates(
             for c in result.candidates  # ALL candidates (full distribution)
         ],
     }
-    out_file.write_text(json.dumps(payload, indent=2))
+    out_file.write_text(json.dumps(payload, indent=2) + "\n")
 
     # --- SP3: blend with corroboration snapshots ---
     db_path = os.path.join(report_dir, "..", "recommendations.db")
@@ -338,6 +338,7 @@ def _write_screened_json(
     path = os.path.join(report_dir, f"screened_{as_of}.json")
     with open(path, "w") as f:
         json.dump(payload, f, indent=2)
+        f.write("\n")
     return path
 
 
@@ -505,7 +506,7 @@ def backtest_screen(
         "end": end,
         "caveat": _CAVEAT,
     }
-    out_file.write_text(json.dumps(report_data, indent=2))
+    out_file.write_text(json.dumps(report_data, indent=2) + "\n")
 
     # ------------------------------------------------------------------
     # Stdout (honest/full per ADR-042 — CI and caveat every run)

@@ -1,41 +1,56 @@
 {
-  "as_of": "2026-07-17",
+  "as_of": "2026-12-12",
   "cases": {
-    "JSWSTEEL.NS": {
+    "ICICIBANK.NS": {
       "in_favor": [
         {
-          "text": "Quality (ROE/margin) is strong (p82).",
-          "source": "facts"
+          "text": "Momentum (12-1) is exceptional at the 92nd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is exceptional (p91).",
-          "source": "facts"
+          "text": "Analyst dispersion is exceptional at the 94th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Q1 2027 earnings call highlights indicated record sales and strategic developments.",
-          "source": "GuruFocus.com"
+          "text": "Value (1/PE) is strong at the 75th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Reported a profit that exceeded views, attributed to higher prices.",
-          "source": "Reuters"
-        },
-        {
-          "text": "Posted a two-fold quarterly profit increase driven by price recovery.",
-          "source": "Reuters"
+          "text": "Lowvol is exceptional at the 94th percentile.",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat (p55).",
-          "source": "facts"
+          "text": "Quality (ROE/margin) is flat at the 50th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "JSWSTEEL.NS": {
+      "in_favor": [
+        {
+          "text": "Quality (ROE/margin) is exceptional at the 92nd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Analyst dispersion is flat (p55).",
-          "source": "facts"
+          "text": "Value (1/PE) is exceptional at the 94th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Momentum (12-1) is flat at the 72nd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Lowvol is flat (p50).",
-          "source": "facts"
+          "text": "Analyst dispersion is flat at the 56th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is flat at the 42nd percentile.",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
@@ -43,38 +58,26 @@
     "SBIN.NS": {
       "in_favor": [
         {
-          "text": "Momentum (12-1) is strong (p77).",
-          "source": "facts"
+          "text": "Momentum (12-1) is strong at the 86th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is exceptional (p91).",
-          "source": "facts"
+          "text": "Value (1/PE) is exceptional at the 94th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "SBI Funds Management secured $31 billion in India's fourth-most-bid IPO.",
-          "source": "Reuters"
-        },
-        {
-          "text": "SBI Funds' $1 billion IPO was fully subscribed amid expectations for market growth.",
-          "source": "Reuters"
-        },
-        {
-          "text": "SBI Group formed a partnership with Ondo Finance to bring Japanese stocks onchain.",
-          "source": "TheStreet"
+          "text": "Lowvol is strong at the 78th percentile.",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Quality (ROE/margin) is flat (p45).",
-          "source": "facts"
+          "text": "Analyst dispersion is flat at the 72nd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Analyst dispersion is flat (p64).",
-          "source": "facts"
-        },
-        {
-          "text": "Lowvol is flat (p73).",
-          "source": "facts"
+          "text": "Quality (ROE/margin) is weak at the 39th percentile.",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
@@ -82,108 +85,26 @@
     "AXISBANK.NS": {
       "in_favor": [
         {
-          "text": "Analyst dispersion is exceptional (p91).",
-          "source": "facts"
+          "text": "Analyst dispersion is exceptional at the 92nd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is strong (p82).",
-          "source": "facts"
+          "text": "Value (1/PE) is exceptional at the 94th percentile.",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Quality (ROE/margin) is weak (p27).",
-          "source": "facts"
+          "text": "Momentum (12-1) is flat at the 58th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Momentum (12-1) is flat (p73).",
-          "source": "facts"
+          "text": "Quality (ROE/margin) is weak at the 36th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Lowvol is flat (p64).",
-          "source": "facts"
-        },
-        {
-          "text": "The bank's finance chief, Puneet Sharma, is set to exit.",
-          "source": "Reuters"
-        }
-      ],
-      "data_gap": false
-    },
-    "COALINDIA.NS": {
-      "in_favor": [
-        {
-          "text": "Quality (ROE/margin) is exceptional (p91).",
-          "source": "facts"
-        },
-        {
-          "text": "Value (1/PE) is exceptional (p91).",
-          "source": "facts"
-        },
-        {
-          "text": "Plans to invest $201 million in research and development by fiscal 2030.",
-          "source": "Reuters"
-        },
-        {
-          "text": "Its units were directed to ramp up supplies as a heatwave fueled record power demand.",
-          "source": "Reuters"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Analyst dispersion is weak (p36).",
-          "source": "facts"
-        },
-        {
-          "text": "Momentum (12-1) is flat (p50).",
-          "source": "facts"
-        },
-        {
-          "text": "Lowvol is flat (p55).",
-          "source": "facts"
-        },
-        {
-          "text": "India is likely to divest up to a 2% stake in the company via an offer for sale.",
-          "source": "Reuters"
-        }
-      ],
-      "data_gap": false
-    },
-    "NESTLEIND.NS": {
-      "in_favor": [
-        {
-          "text": "Analyst dispersion is strong (p77).",
-          "source": "facts"
-        },
-        {
-          "text": "Quality (ROE/margin) is exceptional (p91).",
-          "source": "facts"
-        },
-        {
-          "text": "Lowvol is exceptional (p91).",
-          "source": "facts"
-        },
-        {
-          "text": "Profit increased by 26% due to strong demand, leading to a rise in shares.",
-          "source": "Reuters"
-        },
-        {
-          "text": "Experienced a 46% profit increase as tax cuts boosted demand for packaged food.",
-          "source": "Reuters"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Value (1/PE) is weak (p14).",
-          "source": "facts"
-        },
-        {
-          "text": "Momentum (12-1) is flat (p68).",
-          "source": "facts"
-        },
-        {
-          "text": "The company's finance chief is stepping down.",
-          "source": "Reuters"
+          "text": "Lowvol is flat at the 50th percentile.",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
@@ -191,42 +112,26 @@
     "TITAN.NS": {
       "in_favor": [
         {
-          "text": "Momentum (12-1) is strong (p86).",
-          "source": "facts"
+          "text": "Momentum (12-1) is strong at the 83rd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Quality (ROE/margin) is exceptional (p91).",
-          "source": "facts"
+          "text": "Analyst dispersion is strong at the 78th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Reached a record high following strong fourth-quarter sales.",
-          "source": "Reuters"
-        },
-        {
-          "text": "Its stock demonstrated strength on robust festive-quarter sales, achieving a record high.",
-          "source": "Reuters"
-        },
-        {
-          "text": "Recorded a quarterly sales surge, supported by a gold price rally and festive demand.",
-          "source": "Reuters"
+          "text": "Quality (ROE/margin) is exceptional at the 94th percentile.",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Value (1/PE) is weak (p9).",
-          "source": "facts"
+          "text": "Value (1/PE) is weak at the 17th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Analyst dispersion is flat (p73).",
-          "source": "facts"
-        },
-        {
-          "text": "Lowvol is flat (p59).",
-          "source": "facts"
-        },
-        {
-          "text": "Indian jewelry stocks, including Titan, reportedly saw a 12% decline as the government targeted gold imports.",
-          "source": "BeInCrypto"
+          "text": "Lowvol is flat at the 64th percentile.",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
@@ -234,100 +139,53 @@
     "BAJAJ-AUTO.NS": {
       "in_favor": [
         {
-          "text": "Quality (ROE/margin) is strong (p86).",
-          "source": "facts"
-        },
-        {
-          "text": "Q3 2026 earnings call highlights indicated record revenue and strategic developments.",
-          "source": "GuruFocus.com"
-        },
-        {
-          "text": "Bajaj Auto Credit accepted bids for 3-year bonds.",
-          "source": "Reuters"
+          "text": "Quality (ROE/margin) is exceptional at the 94th percentile.",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is flat (p59).",
-          "source": "facts"
+          "text": "Momentum (12-1) is flat at the 69th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Analyst dispersion is flat (p50).",
-          "source": "facts"
+          "text": "Analyst dispersion is weak at the 33rd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat (p68).",
-          "source": "facts"
+          "text": "Value (1/PE) is flat at the 69th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Lowvol is flat (p45).",
-          "source": "facts"
+          "text": "Lowvol is flat at the 44th percentile.",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
     },
-    "ICICIBANK.NS": {
+    "ITC.NS": {
       "in_favor": [
         {
-          "text": "Analyst dispersion is exceptional (p91).",
-          "source": "facts"
+          "text": "Analyst dispersion is strong at the 89th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is strong (p77).",
-          "source": "facts"
+          "text": "Quality (ROE/margin) is strong at the 83rd percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Lowvol is exceptional (p91).",
-          "source": "facts"
+          "text": "Value (1/PE) is strong at the 78th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is exceptional at the 94th percentile.",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Momentum (12-1) is weak (p14).",
-          "source": "facts"
-        },
-        {
-          "text": "Quality (ROE/margin) is flat (p55).",
-          "source": "facts"
-        }
-      ],
-      "data_gap": false
-    },
-    "EICHERMOT.NS": {
-      "in_favor": [
-        {
-          "text": "Momentum (12-1) is strong (p82).",
-          "source": "facts"
-        },
-        {
-          "text": "Quality (ROE/margin) is strong (p77).",
-          "source": "facts"
-        },
-        {
-          "text": "Exceeded quarterly profit estimates, driven by strong sales.",
-          "source": "Reuters"
-        },
-        {
-          "text": "Q4 2026 earnings call highlights noted record sales and strategic developments.",
-          "source": "GuruFocus.com"
-        },
-        {
-          "text": "As the parent of Royal Enfield, the company reached a record high based on capacity expansion and growth outlook.",
-          "source": "Reuters"
-        }
-      ],
-      "to_watch": [
-        {
-          "text": "Analyst dispersion is flat (p45).",
-          "source": "facts"
-        },
-        {
-          "text": "Value (1/PE) is flat (p45).",
-          "source": "facts"
-        },
-        {
-          "text": "Lowvol is flat (p41).",
-          "source": "facts"
+          "text": "Momentum (12-1) is weak at the 6th percentile.",
+          "source": "FACTS"
         }
       ],
       "data_gap": false
@@ -335,42 +193,80 @@
     "ADANIPORTS.NS": {
       "in_favor": [
         {
-          "text": "Momentum (12-1) is exceptional (p91).",
-          "source": "facts"
+          "text": "Momentum (12-1) is exceptional at the 94th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Analyst dispersion is strong (p86).",
-          "source": "facts"
-        },
-        {
-          "text": "Plans to sell a 49% stake in an Indian port to Swiss Shipping Group MSC for $1.4 billion.",
-          "source": "The Wall Street Journal"
-        },
-        {
-          "text": "Intends to invest $1.36 billion in expansion in Europe.",
-          "source": "Reuters"
-        },
-        {
-          "text": "The Adani Group is streamlining its internal structure to expedite decisions.",
-          "source": "Reuters"
+          "text": "Analyst dispersion is exceptional at the 94th percentile.",
+          "source": "FACTS"
         }
       ],
       "to_watch": [
         {
-          "text": "Lowvol is weak (p23).",
-          "source": "facts"
+          "text": "Quality (ROE/margin) is flat at the 44th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Quality (ROE/margin) is flat (p50).",
-          "source": "facts"
+          "text": "Value (1/PE) is flat at the 58th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Value (1/PE) is flat (p55).",
-          "source": "facts"
+          "text": "Lowvol is weak at the 19th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "SUNPHARMA.NS": {
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is strong at the 78th percentile.",
+          "source": "FACTS"
         },
         {
-          "text": "Kerala's chief minister indicated a lack of consultation regarding MSC's $1.4 billion port investment, potentially posing challenges.",
-          "source": "Reuters"
+          "text": "Analyst dispersion is strong at the 75th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is exceptional at the 94th percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Quality (ROE/margin) is weak at the 33rd percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is weak at the 33rd percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "data_gap": false
+    },
+    "APOLLOHOSP.NS": {
+      "in_favor": [
+        {
+          "text": "Momentum (12-1) is exceptional at the 94th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Lowvol is strong at the 81st percentile.",
+          "source": "FACTS"
+        }
+      ],
+      "to_watch": [
+        {
+          "text": "Analyst dispersion is weak at the 25th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Quality (ROE/margin) is flat at the 69th percentile.",
+          "source": "FACTS"
+        },
+        {
+          "text": "Value (1/PE) is weak at the 19th percentile.",
+          "source": "FACTS"
         }
       ],
       "data_gap": false

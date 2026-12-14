@@ -291,6 +291,30 @@ def test_pick_us_screen_dir_keeps_primary_when_newer_or_tied(tmp_path: Path) -> 
     assert pick_us_screen_dir(str(sample), str(tmp_path / "missing")) == str(sample)
 
 
+_FIXTURES = Path(__file__).parent / "fixtures" / "screener"
+
+
+class _OfflineTicker:
+    """yfinance stand-in that fails fast, as if Yahoo were unreachable."""
+
+    def __init__(self, *_a: object, **_k: object) -> None:
+        pass
+
+    def __getattr__(self, name: str) -> object:
+        raise ConnectionError("offline test: no network")
+
+
+def _go_offline(monkeypatch: object) -> None:
+    """Rendering the Screener must not reach Yahoo (tests never hit the
+    network); fail fast instead of retrying."""
+    import yfinance as yf
+
+    from adapters.visualization import price_cache
+
+    monkeypatch.setattr(yf, "Ticker", _OfflineTicker)  # type: ignore[attr-defined]
+    monkeypatch.setattr(price_cache, "_SLEEP", lambda _s: None)  # type: ignore[attr-defined]
+
+
 def test_synced_screen_wins_but_cited_cases_still_load_from_context_dir(
     tmp_path: Path, monkeypatch: object
 ) -> None:
@@ -307,12 +331,18 @@ def test_synced_screen_wins_but_cited_cases_still_load_from_context_dir(
     ctx, synced = tmp_path / "ctx", tmp_path / "synced"
     ctx.mkdir()
     synced.mkdir()
-    shutil.copy("data/sample/screen_2026-07-17.json", ctx)
-    shutil.copy("data/sample/screen_cited_cases.json", ctx)
-    newer = json.loads(Path("data/sample/screen_2026-07-17.json").read_text())
+    # A frozen screen + its matching cited cases: the daily bot rewrites
+    # data/sample's copies (and prunes old snapshots), so the test can't use them.
+    shutil.copy(_FIXTURES / "screen_2026-07-17.json", ctx)
+    shutil.copy(_FIXTURES / "screen_cited_cases.json", ctx)
+    newer = json.loads((_FIXTURES / "screen_2026-07-17.json").read_text())
     newer["as_of"] = "2026-07-20"
     (synced / "screen_2026-07-20.json").write_text(json.dumps(newer))
     monkeypatch.setattr(rc, "SYNCED_SCREENS_DIR", str(synced))  # type: ignore[attr-defined]
+    _go_offline(monkeypatch)
+    # Keep the repo's own Canada snapshots out: the merged screen takes the
+    # newest date across both, so a fresh bot snapshot changed the caption.
+    monkeypatch.setattr(rc, "CA_SCREENS_DIR", str(tmp_path / "no_ca"))  # type: ignore[attr-defined]
 
     dirs = rc.resolve_screen_dirs(str(ctx), str(synced))
     assert dirs.screen == str(synced)

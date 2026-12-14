@@ -80,7 +80,7 @@ def write_case_cache(
         "as_of": as_of,
         "cases": {ticker: serialize_case(r) for ticker, r in cases.items()},
     }
-    Path(path).write_text(json.dumps(payload, indent=2))
+    Path(path).write_text(json.dumps(payload, indent=2) + "\n")
 
 
 def load_cached_case(path: str, ticker: str) -> CaseResult | None:

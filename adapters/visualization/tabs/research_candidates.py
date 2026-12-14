@@ -1614,6 +1614,8 @@ def build_screen_history_html(history: list[dict[str, object]]) -> str:
 
 
 SYNCED_SCREENS_DIR = "data/reports"
+# The Canada screen the US view merges in (daily bot snapshots).
+CA_SCREENS_DIR = "data/sample/ca"
 
 
 def pick_us_screen_dir(reports_dir: str, synced_dir: str | None = None) -> str:
@@ -1692,7 +1694,7 @@ def render(reports_dir: str | None = None) -> None:
         # Only the screen JSON follows the synced dir; cited cases, IC verdict
         # and history fall back to the context dir when it lacks them.
         dirs = resolve_screen_dirs(reports_dir)
-        screen = load_combined_screen([dirs.screen, "data/sample/ca"])
+        screen = load_combined_screen([dirs.screen, CA_SCREENS_DIR])
     if screen is None:
         st.warning(
             "No screen report found. Run "
