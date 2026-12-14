@@ -1368,3 +1368,19 @@ def test_candidate_cards_carry_rc_card_class_for_tooltip_escape() -> None:
 
     zone2_html = rc.build_check_your_own_html(_make_fake_batch_rows())
     assert 'class="rc-card"' in zone2_html
+
+
+def test_reason_view_gives_each_name_one_full_row() -> None:
+    """A name that tops several buckets gets its full row once; later buckets
+    list it on one compact 'also' line instead of repeating the card."""
+    from adapters.visualization.tabs.research_candidates import build_reason_view_html
+
+    factors = [
+        {"name": n, "value": 1.0, "percentile": 0.99}
+        for n in ("quality", "value", "revision", "lowvol", "momentum")
+    ]
+    html = build_reason_view_html(
+        [{"ticker": "AAA", "composite": 1.2, "factor_scores": factors}]
+    )
+    assert html.count("<details") == 1
+    assert 'class="rc-also"' in html and "<b" in html
