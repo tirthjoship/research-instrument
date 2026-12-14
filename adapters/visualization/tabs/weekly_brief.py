@@ -765,6 +765,11 @@ def _stage_csv_upload(uploaded: Any) -> None:
         st.session_state[SESSION_BRIEF_PATH_KEY] = str(
             Path(tmp_dir) / "brief_summary.json"
         )
+        # Reset the review path too: a previous upload's Run click pinned it
+        # to that book's run dir, and book_context prefers the session key.
+        st.session_state[SESSION_REVIEW_PATH_KEY] = str(
+            Path(tmp_dir) / "weekly_review.json"
+        )
         st.session_state[SESSION_REPORTS_DIR_KEY] = _REPORTS_DIR
         st.session_state[SESSION_HOLDINGS_CSV_KEY] = str(session_csv)
         st.session_state.pop(_HOME_CASES_KEY, None)

@@ -2112,3 +2112,47 @@ def test_look_into_case_stubs_are_honest_and_buttonless() -> None:
     assert all("loading in the background" in p for p in pending)
     labels = [str(b.label).lower() for b in at.button]
     assert not any("fetch" in lb or "refresh" in lb for lb in labels)
+
+
+def test_second_upload_resets_review_path_to_its_own_tmp_dir(  # type: ignore[no-untyped-def]
+    monkeypatch,
+) -> None:
+    """Upload A -> Run (review path pinned to A's run dir) -> upload B: the
+    resolved context must point at B's review, never A's stale one."""
+    from pathlib import Path
+
+    import streamlit as st
+
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    monkeypatch.setattr(st, "session_state", {}, raising=False)
+    monkeypatch.setattr(st, "toast", lambda *a, **k: None)  # noqa: ARG005
+    monkeypatch.setattr(st, "rerun", lambda: None)
+    monkeypatch.setattr(
+        wb, "_start_dashboard_rebuild_background", lambda *a, **k: None
+    )  # noqa: ARG005
+
+    def upload(ticker: str) -> object:
+        class FakeUpload:
+            name = "portfolio.csv"
+
+            def getvalue(self) -> bytes:
+                return (
+                    b"symbol,quantity,book value (cad),exchange,account type\n"
+                    + f"{ticker},5,900,NASDAQ,TFSA\n".encode()
+                )
+
+        return FakeUpload()
+
+    wb._stage_csv_upload(upload("COST"))
+    ctx_a = bc.resolve_ui_book_context()
+    wb._trigger_brief_run(ctx_a)
+    run_review_a = st.session_state[bc.SESSION_REVIEW_PATH_KEY]
+
+    wb._stage_csv_upload(upload("AAPL"))
+    ctx_b = bc.resolve_ui_book_context()
+    upload_dir_b = st.session_state[wb._HOME_UPLOAD_TMP_DIR_KEY]
+
+    assert ctx_b.review_path != run_review_a
+    assert ctx_b.review_path == str(Path(upload_dir_b) / "weekly_review.json")
