@@ -8,7 +8,6 @@ Data stays in memory only; nothing is written to disk on the host.
 
 from __future__ import annotations
 
-import html
 import json
 import logging
 import re
@@ -191,6 +190,7 @@ class ActOnRow:
     soft: float | None = None
     hard: float | None = None
     scope: str = ""  # what the weight measures: the stock or its sector
+    subject: str = ""  # the ticker or sector the row is about
 
 
 _WEIGHT = re.compile(r"(\d+(?:\.\d+)?)% of the book")
@@ -268,50 +268,6 @@ def _limits(
     return weight, STOCK_SOFT, STOCK_HARD, subject
 
 
-def _html_escape(text: str) -> str:
-    return html.escape(text)
-
-
-def limit_bar_html(row: ActOnRow) -> str:
-    """The subject's weight against its limits: label above, bar, ticks below."""
-    if row.weight is None or row.hard is None:
-        return ""
-    scale = max(row.weight, row.hard) * 1.15
-    w = row.weight / scale * 100
-    over_soft = row.soft is not None and row.weight >= row.soft
-    colour = (
-        "#dc3c3d" if row.weight > row.hard else "#fbb315" if over_soft else "#257de0"
-    )
-
-    def tick(limit: float, name: str) -> str:
-        left = limit / scale * 100
-        return (
-            f'<span style="position:absolute;left:{left:.1f}%;top:13px;height:16px;'
-            f'border-left:2px solid #14181F"></span>'
-            f'<span style="position:absolute;left:{left:.1f}%;top:31px;'
-            f"transform:translateX(-50%);font-size:10px;color:#5b7178;"
-            f'white-space:nowrap">{name} {limit:.0%}</span>'
-        )
-
-    ticks = (
-        tick(row.hard, "max")
-        if row.soft is None
-        else tick(row.soft, "soft") + tick(row.hard, "hard")
-    )
-    label = f"{_html_escape(row.scope)} {row.weight:.1%} of book"
-    return (
-        f'<div data-chart="limit" title="{label}" '
-        f'style="position:relative;height:46px;max-width:420px;margin:2px 0 4px">'
-        f'<span style="position:absolute;left:0;top:0;font-size:10.5px;'
-        f'color:#14181F;font-weight:600">{label}</span>'
-        f'<div style="position:absolute;top:16px;left:0;right:0;height:10px;'
-        f'background:#eef3f4;border-radius:4px"></div>'
-        f'<div style="position:absolute;top:16px;left:0;width:{w:.1f}%;height:10px;'
-        f'background:{colour};border-radius:4px"></div>'
-        f"{ticks}</div>"
-    )
-
-
 def act_on_rows(
     items: list[dict[str, Any]],
     voided: set[str],
@@ -355,6 +311,7 @@ def act_on_rows(
                 soft=lim[1],
                 hard=lim[2],
                 scope=lim[3],
+                subject=_subject(r),
             )
         )
     return out
@@ -389,22 +346,3 @@ def resolve_act_on(
     preview = [dict(r) for r in review.preview_advice] if review else []
     mode = MODE_SAMPLE if is_sample else MODE_PREVIEW
     return act_on_rows(preview, set(), False, ex), mode
-
-
-def render_act_on(rows: list[ActOnRow], mode: str) -> None:
-    """Compact list: headline, a why expander, routes indented underneath."""
-    st.caption(mode)
-    if not rows:
-        st.caption("Nothing to act on this week.")
-        return
-    for row in rows:
-        st.markdown(f"**{row.headline}**")
-        bar = limit_bar_html(row)
-        if bar:
-            st.markdown(bar, unsafe_allow_html=True)
-        for route in row.routes:
-            st.markdown(f"&nbsp;&nbsp;&nbsp;&nbsp;{route}")
-        with st.expander("Why"):
-            st.write(row.why)
-            if row.explainer:
-                st.caption(row.explainer)

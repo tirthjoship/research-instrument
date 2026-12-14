@@ -375,44 +375,6 @@ def test_resolve_without_review_and_no_ledger() -> None:
     assert rows == [] and mode.startswith("Sample book")
 
 
-def test_render_act_on_lists_headlines_routes_and_mode(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from adapters.visualization import advisor_view
-
-    calls: list[tuple[str, str]] = []
-
-    class _Ui:
-        def caption(self, t: str) -> None:
-            calls.append(("caption", t))
-
-        def markdown(self, t: str, unsafe_allow_html: bool = False) -> None:
-            calls.append(("markdown", t))
-
-        def write(self, t: str) -> None:
-            calls.append(("write", t))
-
-        def expander(self, t: str) -> "_Ui":
-            calls.append(("expander", t))
-            return self
-
-        def __enter__(self) -> "_Ui":
-            return self
-
-        def __exit__(self, *a: object) -> None:
-            return None
-
-    monkeypatch.setattr(advisor_view, "st", _Ui())
-    rows = advisor_view.act_on_rows(_act_items(), set(), False, {})
-    advisor_view.render_act_on(rows, advisor_view.MODE_PREVIEW)
-    assert calls[0] == ("caption", advisor_view.MODE_PREVIEW)
-    assert ("markdown", "**Trim MU ~5.0 sh in TFSA (≈$5,500)**") in calls
-    assert any("→ VOO in TFSA" in t for k, t in calls if k == "markdown")
-    calls.clear()
-    advisor_view.render_act_on([], advisor_view.MODE_SAMPLE)
-    assert ("caption", "Nothing to act on this week.") in calls
-
-
 def test_review_items_never_reach_act_on() -> None:
     """R10: trend-derived "review" flags are not Act on items."""
     from adapters.visualization.advisor_view import act_on_count, act_on_rows
@@ -470,7 +432,7 @@ def test_glide_headline_built_from_fields() -> None:
 
 
 def test_act_on_rows_carry_weight_and_the_limits_that_apply() -> None:
-    from adapters.visualization.advisor_view import act_on_rows, limit_bar_html
+    from adapters.visualization.advisor_view import act_on_rows
 
     items = [
         {
@@ -501,15 +463,13 @@ def test_act_on_rows_carry_weight_and_the_limits_that_apply() -> None:
     soun = next(r for r in rows.values() if "SOUN" in r.headline)
     assert (aapl.weight, aapl.soft, aapl.hard) == (0.121, 0.10, 0.20)
     assert (mu.weight, mu.soft, mu.hard) == (0.48, 0.20, 0.35)
-    assert soun.weight is None and limit_bar_html(soun) == ""
-    bar = limit_bar_html(aapl)
-    assert 'data-chart="limit"' in bar and "AAPL 12.1% of book" in bar
-    assert "Information Technology 48.0% of book" in limit_bar_html(mu)
-    assert "soft 10%" in bar and "hard 20%" in bar
+    assert soun.weight is None and soun.hard is None
+    assert (aapl.scope, aapl.subject) == ("AAPL", "AAPL")
+    assert (mu.scope, mu.subject) == ("Information Technology", "MU")
 
 
 def test_moonshot_stop_adding_bar_uses_the_moonshot_cap_not_stock_limits() -> None:
-    from adapters.visualization.advisor_view import act_on_rows, limit_bar_html
+    from adapters.visualization.advisor_view import act_on_rows
 
     item = {
         "key": "m1",
@@ -520,12 +480,10 @@ def test_moonshot_stop_adding_bar_uses_the_moonshot_cap_not_stock_limits() -> No
     }
     (row,) = act_on_rows([item], set(), True)
     assert (row.weight, row.soft, row.hard) == (0.04, None, 0.03)
-    bar = limit_bar_html(row)
-    assert "max 3%" in bar and "soft" not in bar
 
 
 def test_reason_without_a_known_limit_draws_no_bar() -> None:
-    from adapters.visualization.advisor_view import act_on_rows, limit_bar_html
+    from adapters.visualization.advisor_view import act_on_rows
 
     item = {
         "key": "x",
@@ -534,13 +492,4 @@ def test_reason_without_a_known_limit_draws_no_bar() -> None:
         "reason": "Q is 5.0% of the book.",
     }
     (row,) = act_on_rows([item], set(), True)
-    assert row.weight is None and limit_bar_html(row) == ""
-
-
-def test_limit_bar_weight_label_sits_above_the_bar_not_on_the_ticks() -> None:
-    from adapters.visualization.advisor_view import ActOnRow, limit_bar_html
-
-    row = ActOnRow("h", "", "", (), True, "stop_adding", 0.121, 0.10, 0.20, "AAPL")
-    bar = limit_bar_html(row)
-    label = bar[bar.rindex("AAPL 12.1%") - 160 : bar.rindex("AAPL 12.1%")]
-    assert "top:0" in label
+    assert row.weight is None and row.hard is None

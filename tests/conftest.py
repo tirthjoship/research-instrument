@@ -54,7 +54,7 @@ def _isolate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 _TAB_MARKERS: dict[str, str] = {
     "test_risk_tab.py": "tab_risk",
     "test_weekly_brief_tab.py": "tab_weekly_brief",
-    "test_review_cards.py": "tab_weekly_brief",
+    "test_review_board.py": "tab_weekly_brief",
     "test_research_candidates_tab.py": "tab_research",
     "test_tab1_redesign.py": "tab_screener",
     "test_positions_tab.py": "tab_positions",
