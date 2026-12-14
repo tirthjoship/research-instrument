@@ -13,10 +13,8 @@ import logging
 import re
 import urllib.error
 import urllib.request
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -38,7 +36,6 @@ if TYPE_CHECKING:
     from application.weekly_review_use_case import WeeklyReview
 
 FetchFn = Callable[[str, dict[str, str]], str]
-OWNER_ONLY_CAPTION = "Private ledger not connected (owner-only)"
 MODE_LEDGER = "Logged to your private ledger"
 MODE_PREVIEW = "Preview — ledger not connected, nothing logged"
 MODE_SAMPLE = "Sample book — illustration, nothing logged"
@@ -55,14 +52,6 @@ def _http_fetch(url: str, headers: dict[str, str]) -> str:
 def _cached_fetch(url: str, headers: dict[str, str]) -> str:
     """Remote read cached for an hour; raises on failure so errors are never cached."""
     return _http_fetch(url, headers)
-
-
-def _latest(text: str) -> list[dict[str, Any]]:
-    rows = [json.loads(line) for line in text.splitlines() if line.strip()]
-    if not rows:
-        return []
-    latest = max(str(r.get("as_of", "")) for r in rows)
-    return [r for r in rows if str(r.get("as_of", "")) == latest]
 
 
 def _rows(text: str) -> list[dict[str, Any]]:
@@ -124,51 +113,6 @@ def load_open_items(
         return None
 
 
-def load_latest_advice(
-    local_root: str | None,
-    repo: str = "tirthjoship/research-instrument-ledger",
-    token: str | None = None,
-    fetch: FetchFn = _cached_fetch,
-) -> list[dict[str, Any]] | None:
-    """Latest as_of's advice rows, or None when the ledger is unreachable."""
-    try:
-        if local_root is not None:
-            path = Path(local_root) / "advice.jsonl"
-            if path.is_file():
-                return _latest(path.read_text())
-        if token:
-            url = f"https://api.github.com/repos/{repo}/contents/advice.jsonl"
-            headers = {
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github.raw+json",
-            }
-            return _latest(fetch(url, headers))
-    except ValueError as exc:  # json.JSONDecodeError subclasses ValueError
-        _log.warning(
-            "advisor ledger malformed (%s); treating as not connected",
-            type(exc).__name__,
-        )
-        return None
-    except Exception as exc:  # noqa: BLE001 - never raise into the tab
-        _log.warning("advisor ledger fetch failed (%s)", type(exc).__name__)
-        return None
-    return None
-
-
-def _fmt_shares(v: Any) -> str:
-    return "" if v is None else f"{v:g}"
-
-
-def _fmt_cad(v: Any) -> str:
-    return "" if v is None else f"{v:,.0f}"
-
-
-def summary_line(items: list[dict[str, Any]]) -> str:
-    counts = Counter(str(r.get("kind")) for r in items)
-    parts = [f"{counts[k]} {k.replace('_', ' ')}" for k in _KIND_ORDER if counts[k]]
-    return "This week: " + (", ".join(parts) if parts else "no advice items")
-
-
 def _secret_token() -> str | None:
     try:
         value = st.secrets.get("PRIVATE_LEDGER_TOKEN")
@@ -193,6 +137,18 @@ def owner_view_allowed(
     local = is_local or is_local_runtime
     mode = owner_mode or _owner_mode_secret
     return local() or mode() == "1"
+
+
+def ledger_source() -> tuple[str | None, str | None]:
+    """(local ledger root, remote token) for the owner; (None, None) otherwise.
+
+    The local root is used only when it holds an ``advice.jsonl``.
+    """
+    if not owner_view_allowed(is_local_runtime, _owner_mode_secret):
+        return None, None
+    root = resolve_ledger_root()
+    local = root if (Path(root) / "advice.jsonl").is_file() else None
+    return local, _secret_token()
 
 
 def load_voided_keys(
@@ -341,18 +297,3 @@ def render_act_on(rows: list[ActOnRow], mode: str) -> None:
             st.write(row.why)
             if row.explainer:
                 st.caption(row.explainer)
-
-
-def render_advisor_from_environment() -> None:
-    """Thin wrapper kept until Home calls resolve_act_on/render_act_on directly."""
-    if not owner_view_allowed(is_local_runtime, _owner_mode_secret):
-        st.subheader("Advisor")
-        st.caption(OWNER_ONLY_CAPTION)
-        return
-    root = resolve_ledger_root()
-    local = root if (Path(root) / "advice.jsonl").is_file() else None
-    rows, mode = resolve_act_on(
-        False, None, local, _secret_token(), date.today().isoformat()[:7]
-    )
-    st.subheader("Advisor")
-    render_act_on(rows, mode)

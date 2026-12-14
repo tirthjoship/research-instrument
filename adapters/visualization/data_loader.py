@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, cast
 
+from application.weekly_review_use_case import WeeklyReview, review_from_dict
 from domain.corroboration_models import (
     CandidateSnapshot,
     DirectionalView,
@@ -433,6 +434,38 @@ def load_brief_summary(
         try:
             return cast(dict[str, Any], json.loads(_p.read_text()))
         except (json.JSONDecodeError, OSError):
+            return None
+
+    return _load(abs_path, mtime_ns)
+
+
+def load_weekly_review(path: str) -> WeeklyReview | None:
+    """weekly_review.json next to the brief; None if absent or malformed.
+
+    Cached on (absolute path, mtime_ns) like :func:`load_brief_summary`, so a
+    review written by a "Run brief" rebuild shows on the next rerun.
+    """
+    import os  # noqa: PLC0415
+
+    import streamlit as st  # noqa: PLC0415
+
+    abs_path = os.path.abspath(path)
+    try:
+        mtime_ns: int | None = os.stat(abs_path).st_mtime_ns
+    except OSError:
+        mtime_ns = None
+
+    @st.cache_data(ttl=300, show_spinner=False)
+    def _load(p: str, mtime_key: int | None) -> WeeklyReview | None:
+        if mtime_key is None:
+            return None
+        try:
+            return review_from_dict(json.loads(Path(p).read_text()))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            logger.warning(
+                "weekly review unreadable (%s); treating as absent",
+                type(exc).__name__,
+            )
             return None
 
     return _load(abs_path, mtime_ns)

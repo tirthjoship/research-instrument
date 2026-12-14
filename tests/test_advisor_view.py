@@ -6,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from adapters.visualization.advisor_view import load_latest_advice, summary_line
-
 
 def _row(**kw: object) -> dict[str, object]:
     base: dict[str, object] = {
@@ -33,66 +31,14 @@ def _write(root: Path, rows: list[dict[str, object]]) -> None:
     (root / "advice.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
 
 
-def test_local_file_latest_as_of_only(tmp_path: Path) -> None:
-    _write(
-        tmp_path,
-        [_row(key="a", as_of="2026-11-30"), _row(key="b"), _row(key="c", ticker="X")],
-    )
-    got = load_latest_advice(str(tmp_path))
-    assert got is not None
-    assert [r["key"] for r in got] == ["b", "c"]
-
-
-def test_missing_everything_returns_none(tmp_path: Path) -> None:
-    assert load_latest_advice(str(tmp_path / "nope"), token=None) is None
-    assert load_latest_advice(None, token=None) is None
-
-
-def test_http_fetch_injected() -> None:
-    calls: list[tuple[str, dict[str, str]]] = []
-
-    def fake(url: str, headers: dict[str, str]) -> str:
-        calls.append((url, headers))
-        return json.dumps(_row(key="h")) + "\n"
-
-    got = load_latest_advice(None, repo="o/r", token="tok", fetch=fake)
-    assert got is not None and got[0]["key"] == "h"
-    url, headers = calls[0]
-    assert url == "https://api.github.com/repos/o/r/contents/advice.jsonl"
-    assert headers["Authorization"] == "Bearer tok"
-    assert headers["Accept"] == "application/vnd.github.raw+json"
-
-
-def test_http_fallback_when_local_missing(tmp_path: Path) -> None:
-    got = load_latest_advice(
-        str(tmp_path / "nope"), token="t", fetch=lambda u, h: json.dumps(_row()) + "\n"
-    )
-    assert got is not None and len(got) == 1
-
-
-def test_fetch_error_returns_none() -> None:
-    def boom(url: str, headers: dict[str, str]) -> str:
-        raise OSError("down")
-
-    assert load_latest_advice(None, token="t", fetch=boom) is None
-
-
-def test_empty_file_returns_empty_list(tmp_path: Path) -> None:
-    (tmp_path / "advice.jsonl").write_text("")
-    assert load_latest_advice(str(tmp_path)) == []
-
-
-def test_summary_line_counts() -> None:
-    line = summary_line([_row(), _row(), _row(kind="route")])
-    assert "2 trim" in line and "1 route" in line
-
-
-def test_malformed_line_returns_none_and_warns(
+def test_malformed_ledger_returns_none_and_warns(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    from adapters.visualization.advisor_view import load_open_items
+
     (tmp_path / "advice.jsonl").write_text('{"as_of": "2026-12-07", SECRET\n')
     with caplog.at_level(logging.WARNING):
-        assert load_latest_advice(str(tmp_path)) is None
+        assert load_open_items(str(tmp_path), "2026-12") is None
     assert "malformed" in caplog.text
     assert "SECRET" not in caplog.text
 
@@ -108,31 +54,22 @@ def test_failed_remote_fetch_is_not_cached(
     def flaky(url: str, headers: dict[str, str]) -> str:
         if state["fail"]:
             raise OSError("503")
-        return json.dumps(_row(key="ok")) + "\n"
+        if url.endswith("/advice.jsonl"):
+            return json.dumps(_row(key="ok")) + "\n"
+        return ""
 
     monkeypatch.setattr(advisor_view, "_http_fetch", flaky)
     with caplog.at_level(logging.WARNING):
-        assert load_latest_advice(None, token="tok") is None
+        assert advisor_view.load_open_items(None, "2026-12", token="tok") is None
     assert "fetch failed" in caplog.text
     assert "Bearer" not in caplog.text
     state["fail"] = False
-    got = load_latest_advice(None, token="tok")
+    got = advisor_view.load_open_items(None, "2026-12", token="tok")
     assert got is not None and got[0]["key"] == "ok"
     advisor_view._cached_fetch.clear()
 
 
 # --- owner-only gate (hosted app must never show the real book by default) ---
-
-
-class _St:
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, str]] = []
-
-    def subheader(self, text: str) -> None:
-        self.calls.append(("subheader", text))
-
-    def caption(self, text: str) -> None:
-        self.calls.append(("caption", text))
 
 
 def test_owner_view_allowed_local_or_owner_secret() -> None:
@@ -146,22 +83,23 @@ def test_owner_view_allowed_local_or_owner_secret() -> None:
 
 
 def test_hosted_without_owner_mode_never_reads_ledger(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from adapters.visualization import advisor_view
 
-    fake = _St()
-    monkeypatch.setattr(advisor_view, "st", fake)
+    _write(tmp_path, [_row(key="2026-12-07|trim|AAPL|RRSP")])
+    monkeypatch.setenv("RI_PRIVATE_LEDGER", str(tmp_path))
     monkeypatch.setattr(advisor_view, "is_local_runtime", lambda: False)
     monkeypatch.setattr(advisor_view, "_owner_mode_secret", lambda: None)
     monkeypatch.setattr(advisor_view, "_secret_token", lambda: "tok")
+    assert advisor_view.ledger_source() == (None, None)
 
     def boom(*a: object, **k: object) -> object:
         raise AssertionError("ledger must not be read on the hosted app")
 
     monkeypatch.setattr(advisor_view, "load_open_items", boom)
-    advisor_view.render_advisor_from_environment()
-    assert ("caption", "Private ledger not connected (owner-only)") in fake.calls
+    rows, mode = advisor_view.resolve_act_on(False, None, None, None, "2026-12")
+    assert mode == "Preview — ledger not connected, nothing logged"
 
 
 def test_owner_mode_secret_reads_ledger(
@@ -174,15 +112,22 @@ def test_owner_mode_secret_reads_ledger(
     monkeypatch.setattr(advisor_view, "is_local_runtime", lambda: False)
     monkeypatch.setattr(advisor_view, "_owner_mode_secret", lambda: "1")
     monkeypatch.setattr(advisor_view, "_secret_token", lambda: None)
-    seen: dict[str, object] = {}
-    monkeypatch.setattr(
-        advisor_view, "render_act_on", lambda rows, mode: seen.update(r=rows, m=mode)
-    )
-    monkeypatch.setattr(advisor_view, "st", _St())
-    advisor_view.render_advisor_from_environment()
-    rows = seen["r"]
-    assert isinstance(rows, list) and rows[0].kind == "trim"
-    assert seen["m"] == "Logged to your private ledger"
+    local, token = advisor_view.ledger_source()
+    assert local == str(tmp_path) and token is None
+    rows, mode = advisor_view.resolve_act_on(False, None, local, token, "2026-12")
+    assert rows[0].kind == "trim"
+    assert mode == "Logged to your private ledger"
+
+
+def test_ledger_source_without_local_ledger_uses_token_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from adapters.visualization import advisor_view
+
+    monkeypatch.setenv("RI_PRIVATE_LEDGER", str(tmp_path / "absent"))
+    monkeypatch.setattr(advisor_view, "is_local_runtime", lambda: True)
+    monkeypatch.setattr(advisor_view, "_secret_token", lambda: "tok")
+    assert advisor_view.ledger_source() == (None, "tok")
 
 
 # --- open items in the app (not only the latest as_of rows) ------------------
