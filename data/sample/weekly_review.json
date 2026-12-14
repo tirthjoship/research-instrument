@@ -1,0 +1,688 @@
+{
+  "as_of": "2026-12-13",
+  "clusters": [
+    {
+      "avg_corr": null,
+      "book_share": 0.183448740956202,
+      "id": 1,
+      "members": [
+        "V"
+      ]
+    },
+    {
+      "avg_corr": null,
+      "book_share": 0.16175658857061723,
+      "id": 2,
+      "members": [
+        "JPM"
+      ]
+    },
+    {
+      "avg_corr": null,
+      "book_share": 0.1397383206831524,
+      "id": 3,
+      "members": [
+        "BRK-B"
+      ]
+    },
+    {
+      "avg_corr": 0.6109778642791248,
+      "book_share": 0.13048543243884908,
+      "id": 4,
+      "members": [
+        "AMZN",
+        "GOOGL"
+      ]
+    },
+    {
+      "avg_corr": null,
+      "book_share": 0.12235256979478322,
+      "id": 5,
+      "members": [
+        "META"
+      ]
+    },
+    {
+      "avg_corr": null,
+      "book_share": 0.12056535454157465,
+      "id": 6,
+      "members": [
+        "AAPL"
+      ]
+    },
+    {
+      "avg_corr": null,
+      "book_share": 0.07830784957007823,
+      "id": 7,
+      "members": [
+        "MSFT"
+      ]
+    },
+    {
+      "avg_corr": null,
+      "book_share": 0.04972426661501051,
+      "id": 8,
+      "members": [
+        "TSLA"
+      ]
+    },
+    {
+      "avg_corr": null,
+      "book_share": 0.013620876829732726,
+      "id": 9,
+      "members": [
+        "NVDA"
+      ]
+    }
+  ],
+  "data_gaps": [],
+  "holdings": [
+    {
+      "below_trend": false,
+      "cluster_id": 1,
+      "concentration": "trim",
+      "flow": {
+        "eps_revision_30d_pct": -0.015832194701406756,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -218814.0,
+        "inst_held_pct": 89.842004,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 2.9141528867087527,
+        "next_earnings": "2027-01-26",
+        "put_call_oi": 0.8148242625220925,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": 0.030271898422032262,
+        "short_pct_float": 0.0128,
+        "ticker": "V"
+      },
+      "rank": 2,
+      "rel_accumulation": 1.6773937310957239,
+      "sector": "Financials",
+      "split": {
+        "market": 0.05370070696430085,
+        "own": 0.537556108355367,
+        "rates": 5.2201298045284616e-05,
+        "sector": 0.40802408175018146,
+        "usd": 0.0006669016321053656
+      },
+      "stake": 0.366897481912404,
+      "ticker": "V",
+      "unrealized_pct": null,
+      "weight": 0.183448740956202
+    },
+    {
+      "below_trend": true,
+      "cluster_id": 2,
+      "concentration": "stop_adding",
+      "flow": {
+        "eps_revision_30d_pct": -0.08162862488385059,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -10467.0,
+        "inst_held_pct": 75.58399999999999,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 0.2565192455767677,
+        "next_earnings": "2027-01-14",
+        "put_call_oi": 0.8686961499066096,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": 0.09348602398520289,
+        "short_pct_float": 0.0098,
+        "ticker": "JPM"
+      },
+      "rank": 1,
+      "rel_accumulation": 1.3596050100417998,
+      "sector": "Financials",
+      "split": {
+        "market": 0.2677232881776639,
+        "own": 0.3294326309225829,
+        "rates": 0.002480927058428839,
+        "sector": 0.3997981977137621,
+        "usd": 0.0005649561275622439
+      },
+      "stake": 0.48526976571185165,
+      "ticker": "JPM",
+      "unrealized_pct": null,
+      "weight": 0.16175658857061723
+    },
+    {
+      "below_trend": false,
+      "cluster_id": 3,
+      "concentration": "stop_adding",
+      "flow": {
+        "eps_revision_30d_pct": 1.3796619968629962,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -38791.0,
+        "inst_held_pct": 67.547,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 1.247922299764175,
+        "next_earnings": "2027-03-01",
+        "put_call_oi": 1.4771360465370569,
+        "short_as_of": "2026-09-29",
+        "short_change_pct": 0.0018429091448626256,
+        "short_pct_float": 0.0099,
+        "ticker": "BRK-B"
+      },
+      "rank": 3,
+      "rel_accumulation": 2.19077742678757,
+      "sector": "Financials",
+      "split": {
+        "market": 0.006013047992387666,
+        "own": 0.7448058189199129,
+        "rates": 0.0007563244893428189,
+        "sector": 0.2476366702916989,
+        "usd": 0.000788138306657693
+      },
+      "stake": 0.2794766413663048,
+      "ticker": "BRK-B",
+      "unrealized_pct": null,
+      "weight": 0.1397383206831524
+    },
+    {
+      "below_trend": false,
+      "cluster_id": 5,
+      "concentration": "stop_adding",
+      "flow": {
+        "eps_revision_30d_pct": -0.4460661981329237,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -214319.0,
+        "inst_held_pct": 78.797996,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 1.9539066178844315,
+        "next_earnings": "2027-01-27",
+        "put_call_oi": 0.6732283464566929,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": -0.21431761243764513,
+        "short_pct_float": 0.026800001,
+        "ticker": "META"
+      },
+      "rank": 4,
+      "rel_accumulation": 0.9474147656557912,
+      "sector": "Communication Services",
+      "split": {
+        "market": 0.22091561756569933,
+        "own": 0.512866880210257,
+        "rates": 0.004103584247749814,
+        "sector": 0.26105795623808425,
+        "usd": 0.0010559617382096542
+      },
+      "stake": 0.24470513958956644,
+      "ticker": "META",
+      "unrealized_pct": null,
+      "weight": 0.12235256979478322
+    },
+    {
+      "below_trend": false,
+      "cluster_id": 6,
+      "concentration": "stop_adding",
+      "flow": {
+        "eps_revision_30d_pct": 0.6582197444583795,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -498960.0,
+        "inst_held_pct": 66.538,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 1.0598485360473557,
+        "next_earnings": "2027-01-28",
+        "put_call_oi": 1.3493627644199186,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": 0.13845314038937317,
+        "short_pct_float": 0.0114,
+        "ticker": "AAPL"
+      },
+      "rank": 5,
+      "rel_accumulation": 1.0545220355769023,
+      "sector": "Information Technology",
+      "split": {
+        "market": 0.12847322721641874,
+        "own": 0.8180709532554221,
+        "rates": 0.0012591861896106282,
+        "sector": 0.05218401619256996,
+        "usd": 1.2617145978555122e-05
+      },
+      "stake": 0.2411307090831493,
+      "ticker": "AAPL",
+      "unrealized_pct": null,
+      "weight": 0.12056535454157465
+    },
+    {
+      "below_trend": true,
+      "cluster_id": 7,
+      "concentration": "stop_adding",
+      "flow": {
+        "eps_revision_30d_pct": 0.0664649467159364,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -162619.0,
+        "inst_held_pct": 76.988,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 2.167656609068898,
+        "next_earnings": "2027-01-27",
+        "put_call_oi": 0.7686942416869424,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": 0.3158678311833476,
+        "short_pct_float": 0.0108,
+        "ticker": "MSFT"
+      },
+      "rank": null,
+      "rel_accumulation": 0.9410149170106398,
+      "sector": "Information Technology",
+      "split": {
+        "market": 0.16988344917965958,
+        "own": 0.801303451553151,
+        "rates": 0.011392947856859625,
+        "sector": 3.510937035089423e-05,
+        "usd": 0.017385042039978926
+      },
+      "stake": 0.2349235487102347,
+      "ticker": "MSFT",
+      "unrealized_pct": null,
+      "weight": 0.07830784957007823
+    },
+    {
+      "below_trend": true,
+      "cluster_id": 4,
+      "concentration": "ok",
+      "flow": {
+        "eps_revision_30d_pct": -0.13215165386389927,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": null,
+        "inst_held_pct": 80.88500499999999,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 0.2138580153739708,
+        "next_earnings": "2027-02-03",
+        "put_call_oi": 0.5416974169741697,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": -0.001218320327584288,
+        "short_pct_float": 0.0149,
+        "ticker": "GOOGL"
+      },
+      "rank": null,
+      "rel_accumulation": 0.8796795985633633,
+      "sector": "Communication Services",
+      "split": {
+        "market": 0.31269117073835084,
+        "own": 0.5379548177438556,
+        "rates": 0.00037888909707584073,
+        "sector": 0.1485106087683501,
+        "usd": 0.0004645136523676596
+      },
+      "stake": 0.15314452981461635,
+      "ticker": "GOOGL",
+      "unrealized_pct": null,
+      "weight": 0.07657226490730817
+    },
+    {
+      "below_trend": false,
+      "cluster_id": 4,
+      "concentration": "ok",
+      "flow": {
+        "eps_revision_30d_pct": -0.023595150962083346,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -1353610.0,
+        "inst_held_pct": 69.135004,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": -0.4132306133472513,
+        "next_earnings": "2027-02-04",
+        "put_call_oi": 0.8581076226740427,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": 0.07773813445158417,
+        "short_pct_float": 0.010299999,
+        "ticker": "AMZN"
+      },
+      "rank": null,
+      "rel_accumulation": 1.2305449878827663,
+      "sector": "Consumer Discretionary",
+      "split": {
+        "market": 0.3146464580576567,
+        "own": 0.4265129598753603,
+        "rates": 0.04459497388576572,
+        "sector": 0.2139241071025878,
+        "usd": 0.0003215010786294936
+      },
+      "stake": 0.05391316753154089,
+      "ticker": "AMZN",
+      "unrealized_pct": null,
+      "weight": 0.05391316753154089
+    },
+    {
+      "below_trend": true,
+      "cluster_id": 8,
+      "concentration": "ok",
+      "flow": {
+        "eps_revision_30d_pct": 0.1861689787964515,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -5502.0,
+        "inst_held_pct": 44.821,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": 29.795551744996363,
+        "next_earnings": "2027-01-27",
+        "put_call_oi": 0.32587706283810003,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": -0.04059644106171301,
+        "short_pct_float": 0.0195,
+        "ticker": "TSLA"
+      },
+      "rank": null,
+      "rel_accumulation": 1.1403942496011048,
+      "sector": "Consumer Discretionary",
+      "split": {
+        "market": 0.43143222061345876,
+        "own": 0.48810092831350604,
+        "rates": 0.01611214126349303,
+        "sector": 0.06253937987570024,
+        "usd": 0.0018153299338419249
+      },
+      "stake": 0.09944853323002102,
+      "ticker": "TSLA",
+      "unrealized_pct": null,
+      "weight": 0.04972426661501051
+    },
+    {
+      "below_trend": true,
+      "cluster_id": 9,
+      "concentration": "stop_adding",
+      "flow": {
+        "eps_revision_30d_pct": 3.6362777687736054,
+        "facts_as_of": "2026-12-13",
+        "insider_net_shares_6m": -5212639.0,
+        "inst_held_pct": 71.94800000000001,
+        "inst_report_date": "2026-09-30",
+        "inst_top_holders_change_pct": -0.7122483783415264,
+        "next_earnings": "2027-02-24",
+        "put_call_oi": 0.4473827359535466,
+        "short_as_of": "2026-11-29",
+        "short_change_pct": 0.1937516020711174,
+        "short_pct_float": 0.014400001,
+        "ticker": "NVDA"
+      },
+      "rank": null,
+      "rel_accumulation": 0.6938612145836743,
+      "sector": "Information Technology",
+      "split": {
+        "market": 0.47963893719164574,
+        "own": 0.42804507948537296,
+        "rates": 0.003320280140856502,
+        "sector": 0.07898636889504973,
+        "usd": 0.010009334287075067
+      },
+      "stake": 0.0544835073189309,
+      "ticker": "NVDA",
+      "unrealized_pct": null,
+      "weight": 0.013620876829732726
+    }
+  ],
+  "ideas": [
+    {
+      "composite": 1.1787779380150853,
+      "max_corr_to_book_clusters": 0.3535564274843511,
+      "ticker": "SPG",
+      "why": "SPG: RESEARCH_ONLY. Price is 7.6 ATRs above its 200-day trend."
+    },
+    {
+      "composite": 0.868681252592778,
+      "max_corr_to_book_clusters": 0.02089633457248659,
+      "ticker": "TRGP",
+      "why": "TRGP: RESEARCH_ONLY. Price is 8.7 ATRs above its 200-day trend."
+    },
+    {
+      "composite": 0.9023950834103601,
+      "max_corr_to_book_clusters": 0.621655689820828,
+      "ticker": "AMP",
+      "why": "AMP: RESEARCH_ONLY. Price is 4.4 ATRs above its 200-day trend."
+    },
+    {
+      "composite": 0.8281283915914048,
+      "max_corr_to_book_clusters": 0.12448341998637727,
+      "ticker": "SYY",
+      "why": "SYY: RESEARCH_ONLY. Price is 2.2 ATRs above its 200-day trend."
+    },
+    {
+      "composite": 0.8161275923263126,
+      "max_corr_to_book_clusters": 0.40031497384912984,
+      "ticker": "CINF",
+      "why": "CINF: RESEARCH_ONLY. Price is 2.6 ATRs above its 200-day trend."
+    }
+  ],
+  "look_into": [
+    "JPM",
+    "V",
+    "BRK-B",
+    "META",
+    "AAPL"
+  ],
+  "metrics": {
+    "analytics_s": 0.036724875040818006,
+    "bars_s": 0.8154252499807626,
+    "bars_tickers": 22.0,
+    "facts_s": 4.752021833031904,
+    "facts_tickers": 10.0
+  },
+  "preview_advice": [
+    {
+      "account_type": "TFSA",
+      "amount_cad": 1820.2468883839115,
+      "as_of": "2026-12-13",
+      "currency": "USD",
+      "explainer": "sector_concentration",
+      "key": "2026-12-13|trim|V|TFSA",
+      "kind": "trim",
+      "reason": "Financials is 48.5% of the book (hard limit 35%); trim one third of the excess, largest names first (V).",
+      "rules_version": "advisor-v1",
+      "sector": "Financials",
+      "shares": 2.9423,
+      "ticker": "V",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": null,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "concentration",
+      "key": "2026-12-13|stop_adding|AAPL|None",
+      "kind": "stop_adding",
+      "reason": "AAPL is 12.1% of the book (soft limit 10%); stop adding.",
+      "rules_version": "advisor-v1",
+      "sector": null,
+      "shares": null,
+      "ticker": "AAPL",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": null,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "concentration",
+      "key": "2026-12-13|stop_adding|BRK-B|None",
+      "kind": "stop_adding",
+      "reason": "BRK-B is 14.0% of the book (soft limit 10%); stop adding.",
+      "rules_version": "advisor-v1",
+      "sector": null,
+      "shares": null,
+      "ticker": "BRK-B",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": null,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "sector_concentration",
+      "key": "2026-12-13|stop_adding|Financials|None",
+      "kind": "stop_adding",
+      "reason": "Financials is 48.5% of the book (soft limit 20%); stop adding.",
+      "rules_version": "advisor-v1",
+      "sector": "Financials",
+      "shares": null,
+      "ticker": null,
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": null,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "sector_concentration",
+      "key": "2026-12-13|stop_adding|Information Technology|None",
+      "kind": "stop_adding",
+      "reason": "Information Technology is 21.2% of the book (soft limit 20%); stop adding.",
+      "rules_version": "advisor-v1",
+      "sector": "Information Technology",
+      "shares": null,
+      "ticker": null,
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": null,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "concentration",
+      "key": "2026-12-13|stop_adding|JPM|None",
+      "kind": "stop_adding",
+      "reason": "JPM is 16.2% of the book (soft limit 10%); stop adding.",
+      "rules_version": "advisor-v1",
+      "sector": null,
+      "shares": null,
+      "ticker": "JPM",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": null,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "concentration",
+      "key": "2026-12-13|stop_adding|META|None",
+      "kind": "stop_adding",
+      "reason": "META is 12.2% of the book (soft limit 10%); stop adding.",
+      "rules_version": "advisor-v1",
+      "sector": null,
+      "shares": null,
+      "ticker": "META",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": null,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "concentration",
+      "key": "2026-12-13|stop_adding|V|None",
+      "kind": "stop_adding",
+      "reason": "V is 18.3% of the book (soft limit 10%); stop adding.",
+      "rules_version": "advisor-v1",
+      "sector": null,
+      "shares": null,
+      "ticker": "V",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": 4878.896734519803,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "winner_past_stop",
+      "key": "2026-12-13|review|AAPL|None",
+      "kind": "review",
+      "reason": "AAPL has a sell-side risk flag (TRIM); review the position.",
+      "rules_version": "advisor-v1",
+      "sector": "Information Technology",
+      "shares": null,
+      "ticker": "AAPL",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": 2181.694550788641,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "winner_past_stop",
+      "key": "2026-12-13|review|AMZN|None",
+      "kind": "review",
+      "reason": "AMZN has a sell-side risk flag (TRIM); review the position.",
+      "rules_version": "advisor-v1",
+      "sector": "Consumer Discretionary",
+      "shares": null,
+      "ticker": "AMZN",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": 5654.7657414569985,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "winner_past_stop",
+      "key": "2026-12-13|review|BRK-B|None",
+      "kind": "review",
+      "reason": "BRK-B has a sell-side risk flag (TRIM); review the position.",
+      "rules_version": "advisor-v1",
+      "sector": "Financials",
+      "shares": null,
+      "ticker": "BRK-B",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": 4951.219655942114,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "winner_past_stop",
+      "key": "2026-12-13|review|META|None",
+      "kind": "review",
+      "reason": "META has a sell-side risk flag (TRIM); review the position.",
+      "rules_version": "advisor-v1",
+      "sector": "Communication Services",
+      "shares": null,
+      "ticker": "META",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": 551.1935973527434,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "glide",
+      "key": "2026-12-13|glide|NVDA|None",
+      "kind": "glide",
+      "reason": "NVDA (REVIEW) is a candidate to fund the Core while Core is below target.",
+      "rules_version": "advisor-v1",
+      "sector": "Information Technology",
+      "shares": null,
+      "ticker": "NVDA",
+      "warnings": []
+    },
+    {
+      "account_type": null,
+      "amount_cad": 3098.6362096436787,
+      "as_of": "2026-12-13",
+      "currency": null,
+      "explainer": "glide",
+      "key": "2026-12-13|glide|GOOGL|None",
+      "kind": "glide",
+      "reason": "GOOGL (REVIEW) is a candidate to fund the Core while Core is below target.",
+      "rules_version": "advisor-v1",
+      "sector": "Communication Services",
+      "shares": null,
+      "ticker": "GOOGL",
+      "warnings": []
+    },
+    {
+      "account_type": "TFSA",
+      "amount_cad": 1820.2468883839115,
+      "as_of": "2026-12-13",
+      "currency": "USD",
+      "explainer": "tier_route",
+      "key": "2026-12-13|route|2026-12-13|trim|V|TFSA",
+      "kind": "route",
+      "reason": "Route proceeds to the core tier (30.0% below its target).",
+      "rules_version": "advisor-v1",
+      "sector": null,
+      "shares": null,
+      "ticker": "VOO",
+      "warnings": [
+        "us_dividend_withholding_15pct"
+      ]
+    }
+  ],
+  "regime": "NEUTRAL",
+  "rules_version": "research-v1"
+}
