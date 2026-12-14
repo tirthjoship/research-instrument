@@ -366,3 +366,7 @@ def test_chart_gets_a_year_while_analytics_keep_their_400_day_window() -> None:
     assert r.clusters == r2.clusters
     assert [h.split for h in r.holdings] == [h.split for h in r2.holdings]
     assert [h.below_trend for h in r.holdings] == [h.below_trend for h in r2.holdings]
+    assert [h.rel_accumulation for h in r.holdings] == [
+        h.rel_accumulation for h in r2.holdings
+    ]
+    assert (r.ideas, r.data_gaps, r.look_into) == (r2.ideas, r2.data_gaps, r2.look_into)

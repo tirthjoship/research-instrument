@@ -38,7 +38,7 @@ from domain.variance_decomposition import (
 BAR_WINDOW_DAYS = 400  # analytics window (clusters, drivers, trend, flow)
 # Fetched for the card chart only: a year of weekly points needs 200 trading
 # days of SMA history in front of 252 more. Analytics still see BAR_WINDOW_DAYS.
-CHART_WINDOW_DAYS = 680
+CHART_WINDOW_DAYS = 700
 TREND_WINDOW = 200
 LOOK_INTO_N = 5
 IDEAS_N = 5

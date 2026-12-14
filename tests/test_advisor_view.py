@@ -506,3 +506,41 @@ def test_act_on_rows_carry_weight_and_the_limits_that_apply() -> None:
     assert 'data-chart="limit"' in bar and "AAPL 12.1% of book" in bar
     assert "Information Technology 48.0% of book" in limit_bar_html(mu)
     assert "soft 10%" in bar and "hard 20%" in bar
+
+
+def test_moonshot_stop_adding_bar_uses_the_moonshot_cap_not_stock_limits() -> None:
+    from adapters.visualization.advisor_view import act_on_rows, limit_bar_html
+
+    item = {
+        "key": "m1",
+        "kind": "stop_adding",
+        "ticker": "SOUN",
+        "sector": None,
+        "reason": "SOUN is 4.0% of the book (moonshot name max 3%); stop adding.",
+    }
+    (row,) = act_on_rows([item], set(), True)
+    assert (row.weight, row.soft, row.hard) == (0.04, None, 0.03)
+    bar = limit_bar_html(row)
+    assert "max 3%" in bar and "soft" not in bar
+
+
+def test_reason_without_a_known_limit_draws_no_bar() -> None:
+    from adapters.visualization.advisor_view import act_on_rows, limit_bar_html
+
+    item = {
+        "key": "x",
+        "kind": "stop_adding",
+        "ticker": "Q",
+        "reason": "Q is 5.0% of the book.",
+    }
+    (row,) = act_on_rows([item], set(), True)
+    assert row.weight is None and limit_bar_html(row) == ""
+
+
+def test_limit_bar_weight_label_sits_above_the_bar_not_on_the_ticks() -> None:
+    from adapters.visualization.advisor_view import ActOnRow, limit_bar_html
+
+    row = ActOnRow("h", "", "", (), True, "stop_adding", 0.121, 0.10, 0.20, "AAPL")
+    bar = limit_bar_html(row)
+    label = bar[bar.rindex("AAPL 12.1%") - 160 : bar.rindex("AAPL 12.1%")]
+    assert "top:0" in label

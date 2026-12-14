@@ -195,6 +195,8 @@ class ActOnRow:
 
 _WEIGHT = re.compile(r"(\d+(?:\.\d+)?)% of the book")
 _SUBJECT_WEIGHT = re.compile(r"^(.+?) is (\d+(?:\.\d+)?)% of the book")
+_MOONSHOT_CAP = re.compile(r"moonshot name max (\d+(?:\.\d+)?)%")
+_NAMED_LIMIT = re.compile(r"\((?:soft|hard) limit \d+(?:\.\d+)?%\)")
 # Trend-verdict tokens the advisor embeds in reasons, e.g. "NVDA (REVIEW)" or
 # "(REVIEW/TRIM)". Only concentration acts, so Act on never shows them (R10a).
 _VERDICT_TOKEN = re.compile(
@@ -247,15 +249,23 @@ def _headline(item: dict[str, Any]) -> str:
 def _limits(
     item: dict[str, Any],
 ) -> tuple[float | None, float | None, float | None, str]:
-    """(weight, soft, hard) parsed from the reason; sector limits when the
-    reason's subject is the item's sector, else stock limits."""
-    m = _SUBJECT_WEIGHT.match(str(item.get("reason") or ""))
+    """(weight, soft, hard, scope) from the reason, using the limit the reason
+    itself names: the moonshot cap (no soft limit), sector limits when the
+    subject is the item's sector, stock limits when it names a soft/hard limit.
+    Anything else draws no bar rather than a guessed one."""
+    reason = str(item.get("reason") or "")
+    m = _SUBJECT_WEIGHT.match(reason)
     if m is None:
         return None, None, None, ""
-    weight = round(float(m.group(2)) / 100, 4)
-    if item.get("sector") and m.group(1) == item.get("sector"):
-        return weight, SECTOR_SOFT, SECTOR_HARD, m.group(1)
-    return weight, STOCK_SOFT, STOCK_HARD, m.group(1)
+    subject, weight = m.group(1), round(float(m.group(2)) / 100, 4)
+    cap = _MOONSHOT_CAP.search(reason)
+    if cap:
+        return weight, None, round(float(cap.group(1)) / 100, 4), subject
+    if not _NAMED_LIMIT.search(reason):
+        return None, None, None, ""
+    if item.get("sector") and subject == item.get("sector"):
+        return weight, SECTOR_SOFT, SECTOR_HARD, subject
+    return weight, STOCK_SOFT, STOCK_HARD, subject
 
 
 def _html_escape(text: str) -> str:
@@ -263,38 +273,42 @@ def _html_escape(text: str) -> str:
 
 
 def limit_bar_html(row: ActOnRow) -> str:
-    """The subject's weight against its soft and hard limits, as one bar."""
-    if row.weight is None or row.soft is None or row.hard is None:
+    """The subject's weight against its limits: label above, bar, ticks below."""
+    if row.weight is None or row.hard is None:
         return ""
     scale = max(row.weight, row.hard) * 1.15
     w = row.weight / scale * 100
+    over_soft = row.soft is not None and row.weight >= row.soft
     colour = (
-        "#dc3c3d"
-        if row.weight > row.hard
-        else "#fbb315" if row.weight >= row.soft else "#257de0"
+        "#dc3c3d" if row.weight > row.hard else "#fbb315" if over_soft else "#257de0"
     )
 
     def tick(limit: float, name: str) -> str:
         left = limit / scale * 100
         return (
-            f'<span style="position:absolute;left:{left:.1f}%;top:-3px;height:16px;'
+            f'<span style="position:absolute;left:{left:.1f}%;top:13px;height:16px;'
             f'border-left:2px solid #14181F"></span>'
-            f'<span style="position:absolute;left:{left:.1f}%;top:15px;'
+            f'<span style="position:absolute;left:{left:.1f}%;top:31px;'
             f"transform:translateX(-50%);font-size:10px;color:#5b7178;"
             f'white-space:nowrap">{name} {limit:.0%}</span>'
         )
 
+    ticks = (
+        tick(row.hard, "max")
+        if row.soft is None
+        else tick(row.soft, "soft") + tick(row.hard, "hard")
+    )
+    label = f"{_html_escape(row.scope)} {row.weight:.1%} of book"
     return (
-        f'<div data-chart="limit" title="{_html_escape(row.scope)} {row.weight:.1%} of book" '
-        f'style="position:relative;height:30px;max-width:420px;margin:2px 0 4px">'
-        f'<div style="position:absolute;top:0;left:0;right:0;height:10px;'
+        f'<div data-chart="limit" title="{label}" '
+        f'style="position:relative;height:46px;max-width:420px;margin:2px 0 4px">'
+        f'<span style="position:absolute;left:0;top:0;font-size:10.5px;'
+        f'color:#14181F;font-weight:600">{label}</span>'
+        f'<div style="position:absolute;top:16px;left:0;right:0;height:10px;'
         f'background:#eef3f4;border-radius:4px"></div>'
-        f'<div style="position:absolute;top:0;left:0;width:{w:.1f}%;height:10px;'
+        f'<div style="position:absolute;top:16px;left:0;width:{w:.1f}%;height:10px;'
         f'background:{colour};border-radius:4px"></div>'
-        f"{tick(row.soft, 'soft')}{tick(row.hard, 'hard')}"
-        f'<span style="position:absolute;right:0;top:15px;font-size:10px;'
-        f'color:#14181F;font-weight:600">{_html_escape(row.scope)} {row.weight:.1%} of book'
-        f"</span></div>"
+        f"{ticks}</div>"
     )
 
 

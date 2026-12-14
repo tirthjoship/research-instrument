@@ -99,8 +99,8 @@ def test_card_missing_split_and_flow_show_data_unavailable() -> None:
 
 def test_card_flow_lines_carry_their_dates() -> None:
     text = _text(rc.look_into_card_html(_facts(), _CLUSTER, _CLUSTER.members))
-    assert "Institutions 72% held · top holders +1.8% (13F as of 2026-09-30)" in text
-    assert "Short interest 2.5% of float · change +10.0% (as of 2026-11-29)" in text
+    assert "Institutions 72% held · top holders ▲ +1.8% (13F as of 2026-09-30)" in text
+    assert "Short interest 2.5% of float · change ▲ +10.0% (as of 2026-11-29)" in text
     assert "(as of 2026-12-13)" in text  # insiders / accumulation / put-call date
     assert "2027-01-26" in text  # next earnings
 
@@ -288,4 +288,25 @@ def test_card_header_badges_gain_and_limit_status() -> None:
 def test_no_arrow_for_a_change_that_rounds_to_zero() -> None:
     flat = _facts(flow=replace(_facts().flow, eps_revision_30d_pct=-0.04))
     text = _text(rc.look_into_card_html(flat, _CLUSTER, _CLUSTER.members))
-    assert "EPS estimates 30d -0.0%" in text and "▼ EPS" not in text
+    assert "EPS estimates 30d -0.0%" in text and "30d ▼" not in text
+
+
+def test_gain_badge_neutral_when_it_rounds_to_zero() -> None:
+    text = _text(
+        rc.look_into_card_html(
+            _facts(unrealized_pct=-0.0004), _CLUSTER, _CLUSTER.members
+        )
+    )
+    assert "▼" not in text.split("Trend")[0] and "▲" not in text.split("Trend")[0]
+
+
+def test_flow_arrows_sit_next_to_the_change_they_describe() -> None:
+    text = _text(rc.look_into_card_html(_facts(), _CLUSTER, _CLUSTER.members))
+    assert "top holders ▲ +1.8%" in text
+    assert "change ▲ +10.0%" in text
+    assert "6m net ▼ -12,000" in text
+
+
+def test_trend_chart_states_its_range() -> None:
+    html = rc.look_into_card_html(_facts(**_PATH), _CLUSTER, _CLUSTER.members)
+    assert "Range 100.00–129.00" in _text(html)

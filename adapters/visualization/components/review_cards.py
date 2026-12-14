@@ -188,6 +188,8 @@ def trend_svg(closes: tuple[float, ...], smas: tuple[float, ...]) -> str:
     if abs(yp - ys) < 11:  # keep the two end labels apart
         mid = (yp + ys) / 2
         yp, ys = (mid - 6, mid + 6) if closes[-1] >= smas[-1] else (mid + 6, mid - 6)
+    lo_y, hi_y = _PAD + 7, _H - _PAD
+    yp, ys = min(max(yp, lo_y), hi_y), min(max(ys, lo_y), hi_y)
     hits = "".join(
         f'<circle cx="{xy(i, v)[0]:.1f}" cy="{xy(i, v)[1]:.1f}" r="6" fill="transparent">'
         f"<title>{_e(f'{n - 1 - i} wk ago: {v:,.2f} · 200-day {smas[i]:,.2f}')}</title>"
@@ -209,6 +211,17 @@ def trend_svg(closes: tuple[float, ...], smas: tuple[float, ...]) -> str:
         f'<text x="{lx}" y="{yp + 3:.1f}" font-size="10" fill="{_INK}">Price</text>'
         f'<text x="{lx}" y="{ys + 3:.1f}" font-size="10" fill="{_MUTED}">200-day</text>'
         f"{hits}</svg>"
+    )
+
+
+def _range_line(closes: tuple[float, ...]) -> str:
+    """The chart autoscales, so state its price range in words."""
+    if len(closes) < 2:
+        return ""
+    lo, hi = min(closes), max(closes)
+    return (
+        f'<div style="font-size:10.5px;color:{_MUTED}">'
+        f"Range {lo:,.2f}–{hi:,.2f} ({(hi / lo - 1) * 100:.0f}% low to high)</div>"
     )
 
 
@@ -261,6 +274,11 @@ def _arrow(v: float | None, shown: float | None = None) -> str:
     return "▲ " if v > 0 else "▼ "
 
 
+def _at(text: str, anchor: str, arrow: str) -> str:
+    """Put the arrow right before the number it describes (after ``anchor``)."""
+    return text.replace(anchor, anchor + arrow, 1) if arrow else text
+
+
 def _flow_chips(f: FlowFacts, rel_acc: float | None) -> str:
     inst_text, ins_text, short_text, acc_text, pc_text, earn_text = _flow_lines(
         f, rel_acc
@@ -277,10 +295,17 @@ def _flow_chips(f: FlowFacts, rel_acc: float | None) -> str:
     )
     acc_fire = rel_acc is not None and rel_acc < REL_ACC_FIRE
     chips = [
-        _chip(_arrow(f.inst_top_holders_change_pct) + inst_text, inst_fire),
-        _chip(_arrow(f.insider_net_shares_6m) + ins_text),
         _chip(
-            _arrow(f.short_change_pct, (f.short_change_pct or 0) * 100) + short_text,
+            _at(inst_text, "top holders ", _arrow(f.inst_top_holders_change_pct)),
+            inst_fire,
+        ),
+        _chip(_at(ins_text, "6m net ", _arrow(f.insider_net_shares_6m))),
+        _chip(
+            _at(
+                short_text,
+                "change ",
+                _arrow(f.short_change_pct, (f.short_change_pct or 0) * 100),
+            ),
             short_fire,
         ),
         _chip(acc_text, acc_fire),
@@ -289,7 +314,7 @@ def _flow_chips(f: FlowFacts, rel_acc: float | None) -> str:
     if f.eps_revision_30d_pct is not None:
         chips.append(
             _chip(
-                f"{_arrow(f.eps_revision_30d_pct)}EPS estimates 30d "
+                f"EPS estimates 30d {_arrow(f.eps_revision_30d_pct)}"
                 f"{_points(f.eps_revision_30d_pct, 1, signed=True)}",
                 bool(revisions_down(f)),
             )
@@ -309,12 +334,16 @@ def _badges(h: HoldingFacts) -> str:
     out = []
     u = h.unrealized_pct
     if u is not None:
-        up = u >= 0
+        shown = round(u * 100, 1)
+        colour, bg, icon = (
+            (_GOOD_TEXT, "#e9f6ec", "▲ ")
+            if shown > 0
+            else (_CRITICAL, "#fdeceb", "▼ ") if shown < 0 else (_INK, "#f7fafb", "")
+        )
         out.append(
             f'<span title="Unrealized gain in CAD" style="font-size:12px;font-weight:600;'
-            f"color:{_GOOD_TEXT if up else _CRITICAL};background:"
-            f'{"#e9f6ec" if up else "#fdeceb"};border-radius:6px;padding:2px 8px">'
-            f'{"▲" if up else "▼"} {_pct(u, 1, signed=True)}</span>'
+            f'color:{colour};background:{bg};border-radius:6px;padding:2px 8px">'
+            f"{icon}{_pct(u, 1, signed=True)}</span>"
         )
     label, border, bg = _LIMIT_BADGE.get(h.concentration, (NA, "#b9c8cc", "#fff"))
     out.append(
@@ -416,7 +445,7 @@ def look_into_card_html(
     )
     trend = (
         f'<div style="{_LABEL}">Trend and position · 1 year, weekly</div>'
-        f"{trend_svg(h.trend_closes, h.trend_sma)}"
+        f"{trend_svg(h.trend_closes, h.trend_sma)}{_range_line(h.trend_closes)}"
         f'<div style="{_BODY}">{"<br>".join(_e(x) for x in _trend_lines(h))}</div>'
     )
     drivers = f'<div style="{_LABEL}">What drives it</div>{driver_bar_html(h.split)}'
