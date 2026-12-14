@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import streamlit as st
@@ -52,16 +53,49 @@ def _resolve_book() -> tuple[list[Any], str, str]:
     return book, source, ctx.reports_dir
 
 
+def _resolve_book_ctx() -> tuple[list[Any], str, str, Any]:
+    """``_resolve_book`` plus the UI book context (for the review path)."""
+    from adapters.visualization.book_context import resolve_ui_book_context
+
+    holdings, source, reports_dir = _resolve_book()
+    return holdings, source, reports_dir, resolve_ui_book_context()
+
+
+def _book_act_on_count(is_sample: bool, review: Any) -> int:
+    """Home's Act on count: ledger rows for the owner, else the preview."""
+    from datetime import date
+
+    from adapters.visualization.advisor_view import (
+        act_on_count,
+        ledger_source,
+        resolve_act_on,
+    )
+
+    local, token = (None, None) if is_sample else ledger_source()
+    rows, _mode = resolve_act_on(
+        is_sample, review, local, token, date.today().isoformat()[:7]
+    )
+    return act_on_count(rows)
+
+
+_CONCENTRATION_LABEL = {"trim": "trim", "stop_adding": "stop adding", "ok": "ok"}
+
+
+def _concentration_status(review: Any) -> dict[str, str]:
+    """ticker -> trim / stop adding / ok, from the weekly review's facts."""
+    if review is None:
+        return {}
+    return {
+        h.ticker: _CONCENTRATION_LABEL.get(h.concentration, "—")
+        for h in review.holdings
+    }
+
+
 def render(db_path: str = DB_PATH) -> None:
     """Render the My Portfolio tab (redesigned: hero / review / treemap / table / spy)."""
-    from adapters.visualization.components.decision_card import (
-        render_verdict_rubric_block,
-    )
-    from adapters.visualization.components.expandable_row import render_toggle_row
     from adapters.visualization.components.portfolio_detail import (
         PORTFOLIO_INSPECT_PICKER_KEY,
         PORTFOLIO_INSPECT_STATE_KEY,
-        render_inspect_body,
         render_inspect_detail,
     )
     from adapters.visualization.components.portfolio_metrics import build_hero_html
@@ -70,8 +104,7 @@ def render(db_path: str = DB_PATH) -> None:
         build_perf_figure,
     )
     from adapters.visualization.components.portfolio_review import (
-        build_calm_html,
-        build_review_card_html,
+        build_home_pointer_html,
     )
     from adapters.visualization.components.portfolio_table import (
         TableState,
@@ -79,17 +112,17 @@ def render(db_path: str = DB_PATH) -> None:
         build_table_html,
     )
     from adapters.visualization.components.treemap import LENSES, build_treemap_html
-    from adapters.visualization.data_loader import load_brief_summary, load_trades
-    from adapters.visualization.portfolio_view import (
-        enrich_holdings,
-        split_flagged_healthy,
-        top5_weight,
+    from adapters.visualization.data_loader import (
+        load_brief_summary,
+        load_trades,
+        load_weekly_review,
     )
+    from adapters.visualization.portfolio_view import enrich_holdings, top5_weight
     from adapters.visualization.price_cache import batch_fetch_prices, fetch_ticker_info
 
     st.markdown('<div class="ri-h1">My Portfolio</div>', unsafe_allow_html=True)
 
-    holdings, book_source, reports_dir = _resolve_book()
+    holdings, book_source, reports_dir, ctx = _resolve_book_ctx()
     trades = load_trades(db_path)
 
     if not holdings and not trades:
@@ -116,7 +149,11 @@ def render(db_path: str = DB_PATH) -> None:
     }
 
     rows = enrich_holdings(holdings, prices, infos, brief_by_ticker)
-    flagged, healthy = split_flagged_healthy(rows)
+    review = load_weekly_review(ctx.review_path)
+    status = _concentration_status(review)
+    glance_rows = [
+        dataclasses.replace(r, verdict=status.get(r.ticker, "—")) for r in rows
+    ]
     book_value = sum(r.value for r in rows)
     cost = sum(r.cost for r in rows)
     pnl = book_value - cost
@@ -133,31 +170,14 @@ def render(db_path: str = DB_PATH) -> None:
             pnl=pnl,
             pnl_pct=pnl_pct,
             spy_pct=spy_end,
-            needs_review=len(flagged),
+            act_on=_book_act_on_count(ctx.is_sample, review),
             total_positions=len(rows),
             top5=top5_weight(rows),
         ),
         unsafe_allow_html=True,
     )
 
-    st.markdown(
-        f'<div class="ri-sec" style="color:#991B1B;border-color:#FECACA;">'
-        f"⚠ Needs review — {len(flagged)} of {len(rows)}</div>",
-        unsafe_allow_html=True,
-    )
-    if flagged:
-        for r in flagged:
-            row_html = build_review_card_html(r)
-
-            def _detail(r: Any = r) -> None:
-                render_inspect_body(r, reports_dir)
-
-            render_toggle_row(
-                row_html=row_html, session_key=f"pf_nr_open_{r.ticker}", detail=_detail
-            )
-        st.markdown(render_verdict_rubric_block(), unsafe_allow_html=True)
-    else:
-        st.markdown(build_calm_html(), unsafe_allow_html=True)
+    st.markdown(build_home_pointer_html(), unsafe_allow_html=True)
 
     st.markdown(
         '<div class="ri-sec">Your book at a glance</div>', unsafe_allow_html=True
@@ -172,7 +192,9 @@ def render(db_path: str = DB_PATH) -> None:
     )
     flat = len(rows) <= SMALL_BOOK_MAX
     st.markdown(
-        build_treemap_html(rows, lens=lens, width=1000.0, height=360.0, flat=flat),
+        build_treemap_html(
+            glance_rows, lens=lens, width=1000.0, height=360.0, flat=flat
+        ),
         unsafe_allow_html=True,
     )
 
@@ -195,7 +217,7 @@ def render(db_path: str = DB_PATH) -> None:
             render_inspect_detail(match, reports_dir)
 
     st.markdown(
-        f'<div class="ri-sec">Healthy holdings — {len(healthy)} of {len(rows)}</div>',
+        f'<div class="ri-sec">Holdings — {len(rows)}</div>',
         unsafe_allow_html=True,
     )
     c1, c2, c3 = st.columns([3, 2, 2])
@@ -226,7 +248,7 @@ def render(db_path: str = DB_PATH) -> None:
         query=query or "",
         show_more=show_more,
     )
-    view = apply_table_state(healthy, state)
+    view = apply_table_state(rows, state)
     PAGE = 10
     total_pages = max(1, (len(view) + PAGE - 1) // PAGE)
     page = st.number_input("Page", 1, total_pages, 1, key="pf_page")

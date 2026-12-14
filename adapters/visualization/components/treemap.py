@@ -31,6 +31,10 @@ _VERDICT_COLORS = {
     "REVIEW": ("#FBBF24", "#0F172A"),
     "HOLD": ("#22C55E", "#0F172A"),
     "ADD_OK": ("#15803D", "#FFFFFF"),
+    # concentration status from the weekly review (My Portfolio glance tiles)
+    "trim": ("#DC2626", "#FFFFFF"),
+    "stop adding": ("#FBBF24", "#0F172A"),
+    "ok": ("#22C55E", "#0F172A"),
 }
 _VERDICT_DEFAULT = ("#E5E7EB", "#64748B")
 

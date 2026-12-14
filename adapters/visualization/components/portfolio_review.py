@@ -40,15 +40,11 @@ def build_review_card_html(row: PortfolioRow) -> str:
     )
 
 
-def build_calm_html() -> str:
+def build_home_pointer_html() -> str:
+    """My Portfolio has no verdict of its own; Home is the one source of actions."""
     return (
-        '<div style="border:1px solid #A7F3D0;background:#F0FDF4;border-radius:10px;'
-        'padding:14px 16px;display:flex;align-items:center;gap:11px;">'
-        '<div style="width:26px;height:26px;border-radius:50%;background:#16A34A;'
-        "color:#fff;display:flex;align-items:center;justify-content:center;"
-        'font-weight:700;">&#10003;</div>'
-        '<div><div style="font-weight:600;">Nothing needs review</div>'
-        '<div style="font-size:.82rem;color:#166534;">'
-        "All positions are HOLD — sizes look appropriate against the discipline rule."
-        "</div></div></div>"
+        '<div style="border:1px solid #E2E8F0;background:#F8FAFC;border-radius:10px;'
+        'padding:12px 16px;font-size:.88rem;color:#334155;">'
+        "Actions and research for this week are on Home."
+        "</div>"
     )

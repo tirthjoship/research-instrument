@@ -229,3 +229,33 @@ def test_research_candidates_render_no_raise(tmp_path: object) -> None:
     from adapters.visualization.tabs import research_candidates
 
     research_candidates.render(reports_dir=str(tmp_path))
+
+
+# ---------------------------------------------------------------------------
+# P2b-1 Task 10: screener source caption
+# ---------------------------------------------------------------------------
+
+
+def test_screen_source_caption_shows_date_and_dir() -> None:
+    from adapters.visualization.tabs.research_candidates import (
+        build_screen_source_caption,
+    )
+
+    cap = build_screen_source_caption("2026-12-10", "data/reports", 3)
+    assert cap == "Screen from 2026-12-10 · data/reports"
+
+
+def test_screen_source_caption_stale_hint_after_8_days() -> None:
+    from adapters.visualization.tabs.research_candidates import (
+        build_screen_source_caption,
+    )
+
+    fresh = build_screen_source_caption("2026-12-05", "data/reports", 8)
+    stale = build_screen_source_caption("2026-12-04", "data/reports", 9)
+    assert "sync-screens" not in fresh
+    assert "Screen from 2026-12-04 · data/reports" in stale
+    assert (
+        "Newer screens are committed to main by the daily bot — "
+        "run scripts/sync-screens.sh." in stale
+    )
+    assert "sync-screens" not in build_screen_source_caption("?", "d", None)

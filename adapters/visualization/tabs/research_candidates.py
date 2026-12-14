@@ -1611,6 +1611,17 @@ def build_screen_history_html(history: list[dict[str, object]]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def build_screen_source_caption(as_of: str, source_dir: str, days: int | None) -> str:
+    """Where the screen came from, plus a sync hint once it is over 8 days old."""
+    text = f"Screen from {as_of} · {source_dir}"
+    if days is not None and days > 8:
+        text += (
+            " · Newer screens are committed to main by the daily bot — "
+            "run scripts/sync-screens.sh."
+        )
+    return text
+
+
 def render(reports_dir: str | None = None) -> None:
     """Main render entry point for the Research Candidates tab."""
     ctx = resolve_ui_book_context()
@@ -1640,6 +1651,9 @@ def render(reports_dir: str | None = None) -> None:
     _using_screened = screen.get("_source") == "screened"
 
     days = staleness_days(screen.get("as_of", ""))
+    st.caption(
+        build_screen_source_caption(str(screen.get("as_of", "?")), reports_dir, days)
+    )
     if days is not None and days > 8:
         st.error(f"Screen is {days} days old — re-run `screen-candidates`.")
     _render_run_screener_gate(ctx, days)
