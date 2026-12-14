@@ -6,11 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from adapters.visualization.advisor_view import (
-    advisor_rows,
-    load_latest_advice,
-    summary_line,
-)
+from adapters.visualization.advisor_view import load_latest_advice, summary_line
 
 
 def _row(**kw: object) -> dict[str, object]:
@@ -84,33 +80,6 @@ def test_fetch_error_returns_none() -> None:
 def test_empty_file_returns_empty_list(tmp_path: Path) -> None:
     (tmp_path / "advice.jsonl").write_text("")
     assert load_latest_advice(str(tmp_path)) == []
-
-
-def test_advisor_rows_order_and_fields() -> None:
-    items = [
-        _row(kind="review", ticker="R", shares=None, amount_cad=None),
-        _row(kind="stop_adding", ticker="S"),
-        _row(kind="route", ticker="VOO", explainer="routing"),
-        _row(kind="trim"),
-    ]
-    ex = {"concentration": {"title": "Single-stock concentration"}}
-    rows = advisor_rows(items, ex)
-    assert [r["Action"] for r in rows] == ["Trim", "Route", "Stop adding", "Review"]
-    first = rows[0]
-    assert set(first) == {
-        "Action",
-        "Ticker",
-        "Account",
-        "Shares",
-        "CAD",
-        "Why",
-        "Learn",
-    }
-    assert first["Shares"] == "3.5"
-    assert first["CAD"] == "1,234"
-    assert first["Learn"] == "Single-stock concentration"
-    assert rows[1]["Learn"] == "routing"
-    assert rows[3]["Shares"] == "" and rows[3]["CAD"] == ""
 
 
 def test_summary_line_counts() -> None:
@@ -190,7 +159,6 @@ def test_hosted_without_owner_mode_never_reads_ledger(
     def boom(*a: object, **k: object) -> object:
         raise AssertionError("ledger must not be read on the hosted app")
 
-    monkeypatch.setattr(advisor_view, "load_latest_advice", boom)
     monkeypatch.setattr(advisor_view, "load_open_items", boom)
     advisor_view.render_advisor_from_environment()
     assert ("caption", "Private ledger not connected (owner-only)") in fake.calls
@@ -201,23 +169,20 @@ def test_owner_mode_secret_reads_ledger(
 ) -> None:
     from adapters.visualization import advisor_view
 
-    _write(tmp_path, [_row(key="b")])
+    _write(tmp_path, [_row(key="2026-12-07|trim|AAPL|RRSP")])
     monkeypatch.setenv("RI_PRIVATE_LEDGER", str(tmp_path))
     monkeypatch.setattr(advisor_view, "is_local_runtime", lambda: False)
     monkeypatch.setattr(advisor_view, "_owner_mode_secret", lambda: "1")
+    monkeypatch.setattr(advisor_view, "_secret_token", lambda: None)
     seen: dict[str, object] = {}
     monkeypatch.setattr(
-        advisor_view,
-        "render_advisor_section",
-        lambda items, explainers=None, open_items=None: seen.update(
-            items=items, open_items=open_items
-        ),
+        advisor_view, "render_act_on", lambda rows, mode: seen.update(r=rows, m=mode)
     )
+    monkeypatch.setattr(advisor_view, "st", _St())
     advisor_view.render_advisor_from_environment()
-    items = seen["items"]
-    assert isinstance(items, list) and items[0]["key"] == "b"
-    open_items = seen["open_items"]
-    assert isinstance(open_items, list) and [r["key"] for r in open_items] == ["b"]
+    rows = seen["r"]
+    assert isinstance(rows, list) and rows[0].kind == "trim"
+    assert seen["m"] == "Logged to your private ledger"
 
 
 # --- open items in the app (not only the latest as_of rows) ------------------
@@ -271,57 +236,233 @@ def test_load_open_items_unreachable_returns_none() -> None:
     assert load_open_items(None, "2026-12") is None
 
 
-def test_open_item_rows_fields() -> None:
-    from adapters.visualization.advisor_view import open_item_rows
+# --- Act on section ----------------------------------------------------------
 
-    rows = open_item_rows([_row(key="k1", as_of="2026-11-02")])
-    assert rows == [
-        {
-            "Action": "Trim",
-            "Ticker": "AAPL",
-            "Account": "RRSP",
-            "Issued": "2026-11-02",
-            "Key": "k1",
-        }
+
+def _act_items() -> list[dict[str, object]]:
+    return [
+        _row(key="2026-12-13|trim|AMD|TFSA", ticker="AMD", amount_cad=900.0),
+        _row(
+            key="2026-12-13|route|2026-12-13|trim|AMD|TFSA",
+            kind="route",
+            ticker="VOO",
+            account_type="TFSA",
+            amount_cad=900.0,
+        ),
+        _row(
+            key="2026-12-13|trim|MU|TFSA",
+            ticker="MU",
+            account_type="TFSA",
+            shares=5.04,
+            amount_cad=5500.0,
+            reason="MU is 22.0% of the book (hard limit 15%).",
+        ),
+        _row(
+            key="2026-12-13|route|2026-12-13|trim|MU|TFSA",
+            kind="route",
+            ticker="VOO",
+            account_type="TFSA",
+            amount_cad=5500.0,
+        ),
+        _row(
+            key="2026-12-13|stop_adding|MU|None",
+            kind="stop_adding",
+            ticker="MU",
+            shares=None,
+            amount_cad=None,
+            reason="MU is 16.5% of the book (soft limit 10%); stop adding.",
+        ),
+        _row(
+            key="2026-12-13|stop_adding|Information Technology|None",
+            kind="stop_adding",
+            ticker=None,
+            sector="Information Technology",
+            shares=None,
+            amount_cad=None,
+            reason="Information Technology is 45.0% of the book (soft limit 20%).",
+        ),
     ]
 
 
-class _FullSt(_St):
-    def dataframe(self, rows: list[dict[str, str]], **kw: object) -> None:
-        self.calls.append(
-            ("dataframe", ",".join(r.get("Key", r.get("Action", "")) for r in rows))
-        )
+def test_voided_trim_and_its_route_are_hidden() -> None:
+    from adapters.visualization.advisor_view import act_on_rows
 
-    def write(self, text: str) -> None:
-        self.calls.append(("write", text))
-
-    def expander(self, title: str) -> "_FullSt":
-        self.calls.append(("expander", title))
-        return self
-
-    def __enter__(self) -> "_FullSt":
-        return self
-
-    def __exit__(self, *a: object) -> None:
-        return None
+    rows = act_on_rows(_act_items(), {"2026-12-13|trim|AMD|TFSA"}, logged=True)
+    trims = [r for r in rows if r.kind == "trim"]
+    assert [r.headline for r in trims] == ["Trim MU ~5.0 sh in TFSA (≈$5,500)"]
+    assert trims[0].routes == ("→ VOO in TFSA (≈$5,500)",)
+    assert len(rows) == 3
+    blob = json.dumps([r.__dict__ for r in rows], default=str)
+    assert "|" not in blob
+    assert "AMD" not in blob
 
 
-def test_render_section_shows_open_items_even_without_new_advice(
+def test_headlines_and_order() -> None:
+    from adapters.visualization.advisor_view import act_on_rows
+
+    rows = act_on_rows(_act_items(), set(), logged=False)
+    assert [r.headline for r in rows] == [
+        "Trim AMD ~3.5 sh in RRSP (≈$900)",
+        "Trim MU ~5.0 sh in TFSA (≈$5,500)",
+        "Stop adding: MU (16.5%)",
+        "Stop adding: Information Technology (45.0%)",
+    ]
+    assert rows[2].why.startswith("MU is 16.5%")
+    assert rows[0].logged is False
+
+
+def test_zero_amount_route_dropped() -> None:
+    from adapters.visualization.advisor_view import act_on_rows
+
+    items = [
+        _row(key="2026-12-13|trim|MU|TFSA", ticker="MU", account_type="TFSA"),
+        _row(
+            key="2026-12-13|route|2026-12-13|trim|MU|TFSA",
+            kind="route",
+            ticker="VOO",
+            amount_cad=0,
+        ),
+    ]
+    rows = act_on_rows(items, set(), logged=True)
+    assert len(rows) == 1 and rows[0].routes == ()
+
+
+def test_act_on_count_counts_trim_and_stop_adding() -> None:
+    from adapters.visualization.advisor_view import act_on_count, act_on_rows
+
+    rows = act_on_rows(
+        _act_items() + [_row(key="2026-12-13|glide|X|None", kind="glide")],
+        set(),
+        logged=True,
+    )
+    assert act_on_count(rows) == 4
+
+
+def test_load_voided_keys_local_and_missing(tmp_path: Path) -> None:
+    from adapters.visualization.advisor_view import load_voided_keys
+
+    _write(tmp_path, [_row(key="a")])
+    (tmp_path / "closures.jsonl").write_text(
+        json.dumps({"advice_key": "a", "reason": "void"})
+        + "\n"
+        + json.dumps({"advice_key": "b", "reason": "expired"})
+        + "\n"
+    )
+    assert load_voided_keys(str(tmp_path), None) == {"a"}
+    assert load_voided_keys(None, None) == set()
+
+
+class _Review:
+    def __init__(self, advice: list[dict[str, object]]) -> None:
+        self.preview_advice = tuple(advice)
+
+
+def test_sample_never_reads_ledger(monkeypatch: pytest.MonkeyPatch) -> None:
+    from adapters.visualization import advisor_view
+
+    def boom(*a: object, **k: object) -> object:
+        raise AssertionError("sample must not read the ledger")
+
+    monkeypatch.setattr(advisor_view, "load_open_items", boom)
+    monkeypatch.setattr(advisor_view, "load_voided_keys", boom)
+    monkeypatch.setattr(advisor_view, "owner_view_allowed", lambda *a, **k: True)
+    rows, mode = advisor_view.resolve_act_on(
+        True, _Review(_act_items()), "/x", "tok", "2026-12"  # type: ignore[arg-type]
+    )
+    assert mode == "Sample book — illustration, nothing logged"
+    assert len(rows) == 4 and not rows[0].logged
+
+
+def test_owner_ledger_unreachable_falls_back_to_preview(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from adapters.visualization import advisor_view
+
+    (tmp_path / "advice.jsonl").write_text("{not json\n")
+    monkeypatch.setattr(advisor_view, "owner_view_allowed", lambda *a, **k: True)
+    rows, mode = advisor_view.resolve_act_on(
+        False, _Review(_act_items()), str(tmp_path), None, "2026-12"  # type: ignore[arg-type]
+    )
+    assert mode == "Preview — ledger not connected, nothing logged"
+    assert len(rows) == 4 and not rows[0].logged
+
+
+def test_owner_ledger_connected_uses_ledger_and_hides_voided(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from adapters.visualization import advisor_view
+
+    _write(tmp_path, _act_items())
+    (tmp_path / "closures.jsonl").write_text(
+        json.dumps({"advice_key": "2026-12-13|trim|AMD|TFSA", "reason": "void"}) + "\n"
+    )
+    monkeypatch.setattr(advisor_view, "owner_view_allowed", lambda *a, **k: True)
+    rows, mode = advisor_view.resolve_act_on(
+        False, _Review([]), str(tmp_path), None, "2026-12"  # type: ignore[arg-type]
+    )
+    assert mode == "Logged to your private ledger"
+    assert all(r.logged for r in rows)
+    assert not any("AMD" in r.headline for r in rows)
+
+
+def test_non_owner_uploaded_book_uses_preview(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from adapters.visualization import advisor_view
 
-    fake = _FullSt()
-    monkeypatch.setattr(advisor_view, "st", fake)
-    advisor_view.render_advisor_section([], {}, [_row(key="k1")])
-    assert ("caption", "Open items (waiting for a decision)") in fake.calls
-    assert ("dataframe", "k1") in fake.calls
+    monkeypatch.setattr(advisor_view, "owner_view_allowed", lambda *a, **k: False)
 
-    fake2 = _FullSt()
-    monkeypatch.setattr(advisor_view, "st", fake2)
-    ex = {"concentration": {"title": "Single-stock concentration", "sources": ["s"]}}
-    advisor_view.render_advisor_section([_row()], ex, None)
-    assert ("expander", "Single-stock concentration") in fake2.calls
-    assert not any(
-        c == ("caption", "Open items (waiting for a decision)") for c in fake2.calls
+    def boom(*a: object, **k: object) -> object:
+        raise AssertionError("non-owner must not read the ledger")
+
+    monkeypatch.setattr(advisor_view, "load_open_items", boom)
+    rows, mode = advisor_view.resolve_act_on(
+        False, _Review(_act_items()), "/x", "tok", "2026-12"  # type: ignore[arg-type]
     )
+    assert mode == "Preview — ledger not connected, nothing logged"
+    assert len(rows) == 4
+
+
+def test_resolve_without_review_and_no_ledger() -> None:
+    from adapters.visualization import advisor_view
+
+    rows, mode = advisor_view.resolve_act_on(True, None, None, None, "2026-12")
+    assert rows == [] and mode.startswith("Sample book")
+
+
+def test_render_act_on_lists_headlines_routes_and_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from adapters.visualization import advisor_view
+
+    calls: list[tuple[str, str]] = []
+
+    class _Ui:
+        def caption(self, t: str) -> None:
+            calls.append(("caption", t))
+
+        def markdown(self, t: str) -> None:
+            calls.append(("markdown", t))
+
+        def write(self, t: str) -> None:
+            calls.append(("write", t))
+
+        def expander(self, t: str) -> "_Ui":
+            calls.append(("expander", t))
+            return self
+
+        def __enter__(self) -> "_Ui":
+            return self
+
+        def __exit__(self, *a: object) -> None:
+            return None
+
+    monkeypatch.setattr(advisor_view, "st", _Ui())
+    rows = advisor_view.act_on_rows(_act_items(), set(), False, {})
+    advisor_view.render_act_on(rows, advisor_view.MODE_PREVIEW)
+    assert calls[0] == ("caption", advisor_view.MODE_PREVIEW)
+    assert ("markdown", "**Trim MU ~5.0 sh in TFSA (≈$5,500)**") in calls
+    assert any("→ VOO in TFSA" in t for k, t in calls if k == "markdown")
+    calls.clear()
+    advisor_view.render_act_on([], advisor_view.MODE_SAMPLE)
+    assert ("caption", "Nothing to act on this week.") in calls

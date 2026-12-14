@@ -10,18 +10,20 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import streamlit as st
 
 from application.advise_use_case import load_explainers
-from application.advisor_ledger import open_advice, resolve_ledger_root
+from application.advisor_ledger import open_advice, resolve_ledger_root, route_subject
 from application.runtime_guard import is_local_runtime
 
 _KIND_ORDER = ("trim", "route", "glide", "stop_adding", "review")
@@ -32,8 +34,14 @@ _KIND_LABELS = {
     "stop_adding": "Stop adding",
     "review": "Review",
 }
+if TYPE_CHECKING:
+    from application.weekly_review_use_case import WeeklyReview
+
 FetchFn = Callable[[str, dict[str, str]], str]
 OWNER_ONLY_CAPTION = "Private ledger not connected (owner-only)"
+MODE_LEDGER = "Logged to your private ledger"
+MODE_PREVIEW = "Preview — ledger not connected, nothing logged"
+MODE_SAMPLE = "Sample book — illustration, nothing logged"
 _log = logging.getLogger(__name__)
 
 
@@ -155,46 +163,6 @@ def _fmt_cad(v: Any) -> str:
     return "" if v is None else f"{v:,.0f}"
 
 
-def advisor_rows(
-    items: list[dict[str, Any]], explainers: dict[str, Any]
-) -> list[dict[str, str]]:
-    order = {k: i for i, k in enumerate(_KIND_ORDER)}
-    ranked = sorted(items, key=lambda r: order.get(str(r.get("kind")), len(order)))
-    out: list[dict[str, str]] = []
-    for r in ranked:
-        key = str(r.get("explainer") or "")
-        title = str(explainers.get(key, {}).get("title") or key)
-        kind = str(r.get("kind", ""))
-        out.append(
-            {
-                "Action": _KIND_LABELS.get(kind, kind),
-                "Ticker": str(r.get("ticker") or ""),
-                "Account": str(r.get("account_type") or ""),
-                "Shares": _fmt_shares(r.get("shares")),
-                "CAD": _fmt_cad(r.get("amount_cad")),
-                "Why": str(r.get("reason") or ""),
-                "Learn": title,
-            }
-        )
-    return out
-
-
-def open_item_rows(items: list[dict[str, Any]]) -> list[dict[str, str]]:
-    out: list[dict[str, str]] = []
-    for r in items:
-        kind = str(r.get("kind", ""))
-        out.append(
-            {
-                "Action": _KIND_LABELS.get(kind, kind),
-                "Ticker": str(r.get("ticker") or ""),
-                "Account": str(r.get("account_type") or ""),
-                "Issued": str(r.get("as_of") or ""),
-                "Key": str(r.get("key") or ""),
-            }
-        )
-    return out
-
-
 def summary_line(items: list[dict[str, Any]]) -> str:
     counts = Counter(str(r.get("kind")) for r in items)
     parts = [f"{counts[k]} {k.replace('_', ' ')}" for k in _KIND_ORDER if counts[k]]
@@ -227,56 +195,164 @@ def owner_view_allowed(
     return local() or mode() == "1"
 
 
-def render_advisor_section(
-    items: list[dict[str, Any]] | None,
+def load_voided_keys(
+    local_root: str | None,
+    token: str | None = None,
+    fetch: FetchFn = _cached_fetch,
+    repo: str = "tirthjoship/research-instrument-ledger",
+) -> set[str]:
+    """Advice keys closed as void; empty when the ledger is unreachable."""
+    try:
+        path = None if local_root is None else Path(local_root) / "closures.jsonl"
+        if local_root is not None and (Path(local_root) / "advice.jsonl").is_file():
+            text = path.read_text() if path is not None and path.is_file() else ""
+        elif token:
+            text = _remote_text("closures", repo, token, fetch, optional=True)
+        else:
+            return set()
+        return {str(r["advice_key"]) for r in _rows(text) if r.get("reason") == "void"}
+    except Exception as exc:  # noqa: BLE001 - never raise into the tab
+        _log.warning("advisor voids unreadable (%s)", type(exc).__name__)
+        return set()
+
+
+@dataclass(frozen=True)
+class ActOnRow:
+    headline: str
+    why: str
+    explainer: str
+    routes: tuple[str, ...]
+    logged: bool
+    kind: str
+
+
+_WEIGHT = re.compile(r"(\d+(?:\.\d+)?)% of the book")
+
+
+def _subject(item: dict[str, Any]) -> str:
+    return str(item.get("ticker") or item.get("sector") or "")
+
+
+def _where(item: dict[str, Any]) -> str:
+    acct = item.get("account_type")
+    return f" in {acct}" if acct else ""
+
+
+def _money(item: dict[str, Any]) -> str:
+    amt = item.get("amount_cad")
+    return f" (≈${float(amt):,.0f})" if amt else ""
+
+
+def _headline(item: dict[str, Any]) -> str:
+    kind = str(item.get("kind", ""))
+    name = _subject(item)
+    if kind == "trim":
+        sh = item.get("shares")
+        size = f" ~{float(sh):.1f} sh" if sh else ""
+        return f"Trim {name}{size}{_where(item)}{_money(item)}"
+    if kind == "stop_adding":
+        m = _WEIGHT.search(str(item.get("reason") or ""))
+        return f"Stop adding: {name}" + (f" ({m.group(1)}%)" if m else "")
+    return f"{_KIND_LABELS.get(kind, kind)} {name}".strip()
+
+
+def act_on_rows(
+    items: list[dict[str, Any]],
+    voided: set[str],
+    logged: bool,
     explainers: dict[str, Any] | None = None,
-    open_items: list[dict[str, Any]] | None = None,
-) -> None:
-    st.subheader("Advisor")
-    if items is None:
-        st.caption("Private ledger not connected")
-        return
-    st.caption(summary_line(items))
+) -> list[ActOnRow]:
+    """Act-on rows: voided items and their routes hidden, routes nested, no key text."""
     ex = explainers or {}
-    if items:
-        st.dataframe(advisor_rows(items, ex), hide_index=True, use_container_width=True)
-    if open_items:
-        st.caption("Open items (waiting for a decision)")
-        st.dataframe(
-            open_item_rows(open_items), hide_index=True, use_container_width=True
-        )
-    if not items:
-        return
-    used = list(dict.fromkeys(str(r.get("explainer")) for r in items))
-    for key in used:
-        info = ex.get(key)
-        if not info:
+    live = [r for r in items if str(r.get("key")) not in voided]
+    routes: dict[str, list[str]] = {}
+    for r in live:
+        if r.get("kind") != "route":
             continue
-        with st.expander(str(info.get("title", key))):
-            st.write(str(info.get("what", "")))
-            st.caption(str(info.get("evidence", "")))
-            for src in info.get("sources", []) or []:
-                st.caption(str(src))
-            st.write(str(info.get("typical_action", "")))
+        subject = route_subject(str(r.get("key")))
+        if subject is None or subject in voided or not r.get("amount_cad"):
+            continue
+        parent = next((p for p in live if str(p.get("key")) == subject), None)
+        where = _where(r) or (_where(parent) if parent else "")
+        routes.setdefault(subject, []).append(f"→ {_subject(r)}{where}{_money(r)}")
+    order = {k: i for i, k in enumerate(_KIND_ORDER)}
+    body = sorted(
+        (r for r in live if r.get("kind") in order and r.get("kind") != "route"),
+        key=lambda r: order[str(r["kind"])],
+    )
+    out: list[ActOnRow] = []
+    for r in body:
+        info = ex.get(str(r.get("explainer") or ""), {})
+        out.append(
+            ActOnRow(
+                headline=_headline(r),
+                why=str(r.get("reason") or ""),
+                explainer=str(info.get("what", "")) if isinstance(info, dict) else "",
+                routes=tuple(routes.get(str(r.get("key")), [])),
+                logged=logged,
+                kind=str(r["kind"]),
+            )
+        )
+    return out
+
+
+def act_on_count(rows: list[ActOnRow]) -> int:
+    """Rows that need a decision: trims and stop-adding."""
+    return sum(1 for r in rows if r.kind in {"trim", "stop_adding"})
+
+
+def _explainers() -> dict[str, Any]:
+    try:
+        return load_explainers()
+    except Exception:  # noqa: BLE001 - explainers are optional decoration
+        return {}
+
+
+def resolve_act_on(
+    is_sample: bool,
+    review: WeeklyReview | None,
+    local_root: str | None,
+    token: str | None,
+    month: str,
+) -> tuple[list[ActOnRow], str]:
+    """Ledger rows for the owner on a real book; else the in-memory preview."""
+    ex = _explainers()
+    if not is_sample and owner_view_allowed():
+        items = load_open_items(local_root, month, token=token)
+        if items is not None:
+            voided = load_voided_keys(local_root, token)
+            return act_on_rows(items, voided, True, ex), MODE_LEDGER
+    preview = [dict(r) for r in review.preview_advice] if review else []
+    mode = MODE_SAMPLE if is_sample else MODE_PREVIEW
+    return act_on_rows(preview, set(), False, ex), mode
+
+
+def render_act_on(rows: list[ActOnRow], mode: str) -> None:
+    """Compact list: headline, a why expander, routes indented underneath."""
+    st.caption(mode)
+    if not rows:
+        st.caption("Nothing to act on this week.")
+        return
+    for row in rows:
+        st.markdown(f"**{row.headline}**")
+        for route in row.routes:
+            st.markdown(f"&nbsp;&nbsp;&nbsp;&nbsp;{route}")
+        with st.expander("Why"):
+            st.write(row.why)
+            if row.explainer:
+                st.caption(row.explainer)
 
 
 def render_advisor_from_environment() -> None:
-    """Resolve the ledger (local first, else hosted token) and render.
-
-    Reads nothing unless owner_view_allowed(); the default hosted app shows a
-    placeholder instead of the owner's book.
-    """
+    """Thin wrapper kept until Home calls resolve_act_on/render_act_on directly."""
     if not owner_view_allowed(is_local_runtime, _owner_mode_secret):
         st.subheader("Advisor")
         st.caption(OWNER_ONLY_CAPTION)
         return
     root = resolve_ledger_root()
     local = root if (Path(root) / "advice.jsonl").is_file() else None
-    token = _secret_token()
-    items = load_latest_advice(local, token=token)
-    open_items = load_open_items(local, date.today().isoformat()[:7], token=token)
-    try:
-        explainers = load_explainers()
-    except Exception:  # noqa: BLE001 - explainers are optional decoration
-        explainers = {}
-    render_advisor_section(items, explainers, open_items)
+    rows, mode = resolve_act_on(
+        False, None, local, _secret_token(), date.today().isoformat()[:7]
+    )
+    st.subheader("Advisor")
+    render_act_on(rows, mode)
