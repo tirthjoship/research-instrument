@@ -411,3 +411,21 @@ def test_render_act_on_lists_headlines_routes_and_mode(
     calls.clear()
     advisor_view.render_act_on([], advisor_view.MODE_SAMPLE)
     assert ("caption", "Nothing to act on this week.") in calls
+
+
+def test_review_items_never_reach_act_on() -> None:
+    """R10: trend-derived "review" flags are not Act on items."""
+    from adapters.visualization.advisor_view import act_on_count, act_on_rows
+
+    review = _row(
+        key="2026-12-13|review|AAPL|None",
+        kind="review",
+        ticker="AAPL",
+        reason="AAPL has a sell-side risk flag (TRIM); review the position.",
+    )
+    glide = _row(key="2026-12-13|glide|NVDA|None", kind="glide", ticker="NVDA")
+    rows = act_on_rows(_act_items() + [review, glide], set(), logged=False)
+    assert {r.kind for r in rows} == {"trim", "stop_adding", "glide"}
+    assert not any(r.headline.startswith("Review ") for r in rows)
+    assert not any("(TRIM)" in r.why for r in rows)
+    assert act_on_count(rows) == 4

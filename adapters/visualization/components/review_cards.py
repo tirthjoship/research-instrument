@@ -79,8 +79,16 @@ def review_header_html(
     enb: float | None,
     beta: float | None,
     data_gaps: int,
+    brief_as_of: str | None = None,
 ) -> str:
-    """Week, regime and data-gap count, then four book tiles. No screen tile."""
+    """Week, regime and data-gap count, then four book tiles. No screen tile.
+
+    The tiles come from the brief; when its date differs from the review's,
+    each tile says so.
+    """
+    dated = (
+        f" (brief as of {brief_as_of})" if brief_as_of and brief_as_of != as_of else ""
+    )
     gaps = (
         "no data gaps"
         if data_gaps == 0
@@ -100,22 +108,22 @@ def review_header_html(
         render_tile(
             label=render_evidence_chip_by_key("vs_market_1y", compact=True),
             number=NA if vs_market is None else f"{vs_market:+.1f}%",
-            sub="realized, vs SPY",
+            sub=f"realized, vs SPY{dated}",
         ),
         render_tile(
             label=render_evidence_chip_by_key("systematic_share", compact=True),
             number=_pct(systematic_share),
-            sub="of book risk from shared factors",
+            sub=f"of book risk from shared factors{dated}",
         ),
         render_tile(
             label=render_evidence_chip_by_key("enb", compact=True),
             number=NA if enb is None else f"{enb:.1f}",
-            sub="independent bets in the book",
+            sub=f"independent bets in the book{dated}",
         ),
         render_tile(
             label=render_evidence_chip_by_key("net_beta", compact=True),
             number=NA if beta is None else f"{beta:.2f}",
-            sub="moves vs the market",
+            sub=f"moves vs the market{dated}",
         ),
     ]
     grid = (

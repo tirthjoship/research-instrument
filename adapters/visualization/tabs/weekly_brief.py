@@ -647,6 +647,7 @@ def _render_review_header(summary: dict[str, Any], review: WeeklyReview) -> None
             float(enb) if enb is not None else None,
             float(spy_beta) if spy_beta is not None else None,
             len(review.data_gaps),
+            brief_as_of=str(summary.get("as_of", "")) or None,
         ),
         unsafe_allow_html=True,
     )
@@ -916,7 +917,10 @@ def render(
         return
 
     days = staleness_days(summary.get("as_of", ""))
-    if days is not None and days > 8:
+    if ctx.is_sample:
+        # Ruling R11: the committed sample is a fixed snapshot, not a stale book.
+        st.caption(f"Sample data as of {summary.get('as_of', '')}")
+    elif days is not None and days > 8:
         st.error(
             f"Brief is {days} days old — run "
             "`python -m application.cli weekly-brief` for a fresh one."
@@ -932,7 +936,9 @@ def render(
 
     if review is None:
         st.info(
-            "No weekly review yet — click ↻ Run brief above to build this "
+            "Building this week's review…"
+            if st.session_state.get(_HOME_BRIEF_PROCESSING_KEY)
+            else "No weekly review yet — click ↻ Run brief above to build this "
             "week's Act on, Look into and Ideas."
         )
     else:

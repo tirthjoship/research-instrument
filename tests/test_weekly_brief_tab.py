@@ -1806,7 +1806,7 @@ def test_home_shows_new_brief_after_marker_without_tab_switch(tmp_path) -> None:
     at.run()  # poll fragment sees the marker -> st.rerun() -> full app rerun
     assert not at.exception
     assert not marker.exists(), "poll fragment should have consumed the marker"
-    assert at.caption[0].value == "Weekly brief — 0 days old"
+    assert "Weekly brief — 0 days old" in [c.value for c in at.caption]
 
 
 # ---------------------------------------------------------------------------
@@ -1999,3 +1999,116 @@ def test_load_weekly_review_cache_sees_rewritten_file(tmp_path) -> None:  # type
     st_ = os.stat(p)
     os.utime(p, ns=(st_.st_atime_ns, st_.st_mtime_ns + 1_000_000))
     assert load_weekly_review(str(p)) is not None
+
+
+# --- Task 9 fix round 1 ------------------------------------------------------
+
+
+def _act_on_texts(at) -> list[str]:  # type: ignore[no-untyped-def]
+    """Markdown values between the ACT ON and LOOK INTO section headings."""
+    md = [str(m.value) for m in at.markdown]
+    start = next(i for i, v in enumerate(md) if "ri-sec" in v and "ACT ON" in v)
+    end = next(i for i, v in enumerate(md) if "ri-sec" in v and "LOOK INTO" in v)
+    return md[start:end]
+
+
+def test_sample_act_on_has_no_review_flags() -> None:
+    at = _run_review_home()
+    texts = _act_on_texts(at)
+    assert texts, "ACT ON section expected"
+    assert not any(t.startswith("**Review ") for t in texts)
+    assert not any("(TRIM)" in t for t in texts)
+    for e in at.expander:
+        for child in e.markdown:
+            assert "(TRIM)" not in str(child.value)
+
+
+def test_sample_stale_brief_is_a_caption_not_an_error() -> None:
+    at = _run_review_home()
+    assert not any("days old" in str(e.value) for e in at.error)
+    assert "Sample data as of 2026-07-19" in [str(c.value) for c in at.caption]
+
+
+def test_uploaded_stale_brief_keeps_the_error(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from adapters.visualization import book_context as bc
+    from application.holdings_reader import Holding
+
+    brief = tmp_path / "brief_summary.json"
+    brief.write_text(_read_text("data/sample/brief_summary.json"))
+    (tmp_path / "weekly_review.json").write_text(
+        _read_text("data/sample/weekly_review.json")
+    )
+    at = _run_review_home(
+        **{
+            bc.SESSION_BOOK_KEY: [Holding("AAPL", 10.0, 1800.0, "TFSA")],
+            bc.SESSION_IS_SAMPLE_KEY: False,
+            bc.SESSION_BRIEF_PATH_KEY: str(brief),
+        }
+    )
+    assert any("days old" in str(e.value) for e in at.error)
+    assert not any("Sample data as of" in str(c.value) for c in at.caption)
+
+
+def test_header_tiles_note_older_brief_date() -> None:
+    at = _run_review_home()
+    header = next(str(m.value) for m in at.markdown if "Week of" in str(m.value))
+    assert "(brief as of 2026-07-19)" in header
+
+
+def test_building_review_shown_while_rebuild_runs(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from adapters.visualization import book_context as bc
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    brief = tmp_path / "brief_summary.json"
+    brief.write_text(_read_text("data/sample/brief_summary.json"))
+    at = _run_review_home(
+        **{
+            bc.SESSION_SAMPLE_REFRESH_BRIEF_KEY: str(brief),
+            bc.SESSION_SAMPLE_REFRESH_REVIEW_KEY: str(tmp_path / "weekly_review.json"),
+            wb._HOME_BRIEF_PROCESSING_KEY: True,
+            wb._HOME_BRIEF_PROGRESS_PATH_KEY: str(tmp_path / "rebuild_progress.json"),
+        }
+    )
+    infos = [str(i.value) for i in at.info]
+    assert any("Building this week's review…" in i for i in infos)
+    assert not any("click ↻ Run brief" in i for i in infos)
+
+
+def _seeded_cases_app() -> None:
+    """Home on the sample with the case fetch already landed: JPM's case is
+    None (fetch failed), V's is a data_gap result, the rest still pending."""
+    import streamlit as st
+
+    from adapters.visualization.tabs import weekly_brief as wb
+    from domain.case_models import CaseResult
+
+    wb._launch_case_fetcher = lambda *a, **k: None  # type: ignore[assignment]
+    wb._compute_vs_market_1y = lambda h: None  # type: ignore[assignment]
+    wb._handle_onboarding = lambda: None  # type: ignore[assignment]
+    if wb._HOME_CASES_KEY not in st.session_state:
+        st.session_state[wb._HOME_CASES_KEY] = {
+            "JPM": None,
+            "V": CaseResult((), (), True),
+        }
+        st.session_state[wb._HOME_FETCH_STARTED_KEY] = True
+    wb.render()
+
+
+def test_look_into_case_stubs_are_honest_and_buttonless() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_function(_seeded_cases_app, default_timeout=60)
+    at.run()
+    assert not at.exception, at.exception
+    cases = [
+        e for e in at.expander if e.label == "The case — Google AI, from cited sources"
+    ]
+    bodies = [" ".join(str(m.value) for m in e.markdown) for e in cases]
+    assert "No cited evidence found" in bodies[0]  # JPM: fetch failed
+    assert "No cited evidence found" in bodies[1]  # V: data gap
+    for b in bodies:
+        assert "loads when you open this card" not in b.lower()
+    pending = [" ".join(str(c.value) for c in e.caption) for e in cases[2:]]
+    assert all("loading in the background" in p for p in pending)
+    labels = [str(b.label).lower() for b in at.button]
+    assert not any("fetch" in lb or "refresh" in lb for lb in labels)

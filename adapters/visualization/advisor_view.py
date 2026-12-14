@@ -25,6 +25,9 @@ from application.advisor_ledger import open_advice, resolve_ledger_root, route_s
 from application.runtime_guard import is_local_runtime
 
 _KIND_ORDER = ("trim", "route", "glide", "stop_adding", "review")
+# Ruling R10: Act on shows only rule actions. Routes nest under their trims;
+# trend-derived "review" flags never appear (only concentration acts).
+_ACT_ON_KINDS = frozenset({"trim", "stop_adding", "glide"})
 _KIND_LABELS = {
     "trim": "Trim",
     "route": "Route",
@@ -218,7 +221,8 @@ def act_on_rows(
     logged: bool,
     explainers: dict[str, Any] | None = None,
 ) -> list[ActOnRow]:
-    """Act-on rows: voided items and their routes hidden, routes nested, no key text."""
+    """Act-on rows: trim / stop_adding / glide only; voided items and their
+    routes hidden, routes nested under their trims, no key text."""
     ex = explainers or {}
     live = [r for r in items if str(r.get("key")) not in voided]
     routes: dict[str, list[str]] = {}
@@ -233,7 +237,7 @@ def act_on_rows(
         routes.setdefault(subject, []).append(f"→ {_subject(r)}{where}{_money(r)}")
     order = {k: i for i, k in enumerate(_KIND_ORDER)}
     body = sorted(
-        (r for r in live if r.get("kind") in order and r.get("kind") != "route"),
+        (r for r in live if r.get("kind") in _ACT_ON_KINDS),
         key=lambda r: order[str(r["kind"])],
     )
     out: list[ActOnRow] = []

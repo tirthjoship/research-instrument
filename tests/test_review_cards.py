@@ -220,3 +220,14 @@ def test_review_cards_no_forbidden_words() -> None:
     src = inspect.getsource(rc).lower()
     for w in FORBIDDEN_WORDS:
         assert w not in src, f"forbidden word {w!r} in review_cards.py"
+
+
+def test_header_notes_brief_date_when_it_differs() -> None:
+    html = rc.review_header_html(
+        "2026-12-13", "NEUTRAL", 3.2, 0.63, 5.2, 1.16, 0, brief_as_of="2026-07-19"
+    )
+    assert _text(html).count("(brief as of 2026-07-19)") == 4
+    same = rc.review_header_html(
+        "2026-12-13", "NEUTRAL", 3.2, 0.63, 5.2, 1.16, 0, brief_as_of="2026-12-13"
+    )
+    assert "brief as of" not in same
