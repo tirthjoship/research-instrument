@@ -1872,10 +1872,22 @@ def test_home_review_sections_in_order_with_five_look_into_cards() -> None:
         assert "A research instrument that knows when not to call it" not in text
 
 
-def test_home_review_ideas_caption_names_screen_date_and_source() -> None:
+def test_home_review_ideas_caption_names_the_brief_screen() -> None:
+    """Final review M3: the ideas come from the brief summary's candidates,
+    so the caption names that screen (its as_of), not a merged screen file."""
     at = _run_review_home()
     caps = [str(c.value) for c in at.caption]
-    assert any(c.startswith("Screen from ") and "data/sample" in c for c in caps)
+    assert (
+        "Ideas from the weekly brief's screen, run 2026-07-19 "
+        "(label RESEARCH_ONLY)" in caps
+    )
+    assert not any(c.startswith("Screen from ") for c in caps)
+
+
+def test_ideas_caption_without_brief_date() -> None:
+    from adapters.visualization.tabs import weekly_brief as wb
+
+    assert wb._ideas_caption({}) == "Ideas from the weekly brief's screen"
 
 
 def test_home_sample_act_on_is_preview_never_ledger() -> None:

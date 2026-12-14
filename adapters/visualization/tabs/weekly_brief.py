@@ -46,8 +46,6 @@ from adapters.visualization.components.review_cards import (
 )
 from adapters.visualization.data_loader import (
     load_brief_summary,
-    load_combined_screen,
-    load_latest_screened,
     load_weekly_brief,
     load_weekly_review,
     staleness_days,
@@ -589,27 +587,23 @@ def _render_look_into(review: WeeklyReview, reports_dir: str) -> None:
                 st.markdown(_case_html(case), unsafe_allow_html=True)
 
 
-def _screen_caption(reports_dir: str) -> str:
-    """'Screen from <date> (<source dir>)' for the screen behind the ideas."""
-    dirs = list(dict.fromkeys([reports_dir, "data/sample"]))
-    screen = load_combined_screen(dirs)
-    if not screen:
-        return "Screen: data unavailable"
-    as_of = str(screen.get("as_of", ""))
-    sources = [
-        d
-        for d in dirs
-        if (latest := load_latest_screened(d)) and str(latest.get("as_of")) == as_of
-    ]
-    return f"Screen from {as_of} ({' + '.join(sources or dirs)})"
+def _ideas_caption(summary: dict[str, Any]) -> str:
+    """Name the screen the ideas actually came from: the brief summary's own
+    candidates, screened at the brief's as_of."""
+    base = "Ideas from the weekly brief's screen"
+    as_of = str(summary.get("as_of") or "")
+    if not as_of:
+        return base
+    label = str(summary.get("screen_label") or "")
+    return f"{base}, run {as_of}" + (f" (label {label})" if label else "")
 
 
-def _render_ideas(review: WeeklyReview, reports_dir: str) -> None:
+def _render_ideas(review: WeeklyReview, summary: dict[str, Any]) -> None:
     st.markdown(
         '<div class="ri-sec">IDEAS — FROM THE SCREEN, NOT YET TRACKED</div>',
         unsafe_allow_html=True,
     )
-    st.caption(_screen_caption(reports_dir))
+    st.caption(_ideas_caption(summary))
     if not review.ideas:
         st.caption("No screen ideas this week.")
     for idea in review.ideas:
@@ -950,7 +944,7 @@ def render(
         _render_review_header(summary, review)
         _render_act_on(ctx, review)
         _render_look_into(review, reports_dir)
-        _render_ideas(review, reports_dir)
+        _render_ideas(review, summary)
         _render_show_all(review)
 
     # Credibility panel: reference material after the review.
