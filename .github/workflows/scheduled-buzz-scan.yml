@@ -17,10 +17,10 @@ name: Scheduled buzz scan
 # of its Trends coverage. Splitting into separate workflows gives each a
 # fresh runner/IP. See docs/STATUS.md for the full investigation.
 on:
-  schedule:
-    # 22:00 UTC, weekdays only — 30 minutes after scheduled-screen.yml's
-    # 21:30 UTC run so the two bot commits never race on the same push.
-    - cron: "0 22 * * 1-5"
+  # Schedule paused 2026-12-31: manual runs only.
+  # See docs/runbooks/paused-schedules.md before restoring.
+  # schedule:
+  #   - cron: "0 22 * * 1-5"
   workflow_dispatch: {}
 
 concurrency:
