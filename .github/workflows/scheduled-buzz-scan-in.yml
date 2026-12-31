@@ -17,11 +17,10 @@ name: Scheduled buzz scan (India)
 # set MARKETAUX_API_KEY`) or this step silently no-ops (adapter logs a
 # warning and returns [] when the key is missing, never raises).
 on:
-  schedule:
-    # 22:30 UTC, weekdays only — 30 minutes after scheduled-buzz-scan.yml's
-    # (US) 22:00 UTC run, itself 30 minutes after scheduled-screen.yml's
-    # 21:30 UTC run, so none of the three bot commits race on the same push.
-    - cron: "30 22 * * 1-5"
+  # Schedule paused 2026-12-31: manual runs only.
+  # See docs/runbooks/paused-schedules.md before restoring.
+  # schedule:
+  #   - cron: "30 22 * * 1-5"
   workflow_dispatch: {}
 
 concurrency:

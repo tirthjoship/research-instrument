@@ -15,11 +15,10 @@ name: Scheduled screen snapshot
 # independent get_signals() calls per ticker into 1 (data/cache/ is
 # gitignored and starts empty on every checkout, so this never crosses days).
 on:
-  schedule:
-    # 21:30 UTC, weekdays only — shortly after US market close, well before
-    # the next morning's visitor traffic. Markets are closed weekends, so a
-    # weekend run would just re-screen stale prices.
-    - cron: "30 21 * * 1-5"
+  # Schedule paused 2026-12-31: manual runs only.
+  # See docs/runbooks/paused-schedules.md before restoring.
+  # schedule:
+  #   - cron: "30 21 * * 1-5"
   workflow_dispatch: {}
 
 concurrency:
@@ -95,5 +94,8 @@ jobs:
             git add -A -- "$dir/screen_20*.json" "$dir/screen_cited_cases.json"
           done
           git diff --cached --quiet || git commit -m "chore(data): scheduled screen snapshot $(date -u +%F)"
+          # The screen also writes to the tracked data/recommendations.db, which
+          # this job does not commit. Discard it or the rebase refuses to start.
+          git restore .
           git pull --rebase origin main
           git push

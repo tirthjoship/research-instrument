@@ -120,6 +120,9 @@ tell us honestly whether the tool improved adherence to its own rules.
 
 ## How to run it
 
+> Scheduled data refresh is paused (since 2026-12-31). Run it manually:
+> [docs/runbooks/paused-schedules.md](docs/runbooks/paused-schedules.md).
+
 ```bash
 # Install (uv)
 uv sync
