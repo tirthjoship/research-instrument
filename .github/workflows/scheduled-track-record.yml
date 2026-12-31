@@ -5,9 +5,10 @@ name: Scheduled track record
 # commit. Shares the scheduled-screen concurrency group so it never races the
 # screen job's own push.
 on:
-  schedule:
-    # 23:15 UTC weekdays, after the 21:30 UTC screen job has committed.
-    - cron: "15 23 * * 1-5"
+  # Schedule paused 2026-12-31: manual runs only.
+  # See docs/runbooks/paused-schedules.md before restoring.
+  # schedule:
+  #   - cron: "15 23 * * 1-5"
   workflow_dispatch: {}
 
 concurrency:
